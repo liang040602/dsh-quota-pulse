@@ -1,0 +1,81 @@
+{
+  "name": "dsh-quota-pulse",
+  "version": "0.1.0",
+  "description": "Shows the current model provider's account balance or coding-plan quota above the DSH composer.",
+  "type": "module",
+  "license": "MIT",
+  "author": "liang040602",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/liang040602/dsh-quota-pulse.git"
+  },
+  "homepage": "https://github.com/liang040602/dsh-quota-pulse#readme",
+  "bugs": {
+    "url": "https://github.com/liang040602/dsh-quota-pulse/issues"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "scripts": {
+    "test": "node tests/config.test.mjs && node tests/sources.test.mjs && node tests/service.test.mjs && node tests/client.test.mjs && node tests/ui.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check src/host/index.js && node --check src/host/config.js && node --check src/host/sources.js && node --check src/host/service.js && npm test",
+    "pack:check": "npm pack --dry-run",
+    "verify:release": "node scripts/verify-release.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "usage",
+    "quota",
+    "balance",
+    "coding-plan"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1"
+  },
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "jsdom": "^26.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

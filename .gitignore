@@ -1,0 +1,8 @@
+node_modules/
+.npm-cache/
+.tools/
+.research/
+*.tgz
+*.log
+.pack-*.json
+.DS_Store

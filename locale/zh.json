@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "用量脉搏",
+    "description": "在输入框上方显示当前模型供应商的账户余额或套餐额度。支持 DeepSeek API 与 DSH 账号余额、z.ai / 智谱 GLM 与 Kimi 编程套餐、Kimi / Moonshot API 余额、OpenCode Zen Go 套餐，以及使用 Admin Key 读取的 OpenAI 组织月消费。可为每个供应商选择用量来源，并通过 DSH 凭据管理密钥。"
+  }
+}

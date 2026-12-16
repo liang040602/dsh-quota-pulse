@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Usage Pulse">
+  <defs>
+    <linearGradient id="qp-bg" x1="8" y1="6" x2="56" y2="59" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#101D36"/>
+      <stop offset="1" stop-color="#173A67"/>
+    </linearGradient>
+    <linearGradient id="qp-arc" x1="15" y1="17" x2="47" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5CE1B9"/>
+      <stop offset="0.55" stop-color="#67C7F5"/>
+      <stop offset="1" stop-color="#8CA8FF"/>
+    </linearGradient>
+    <clipPath id="qp-clip">
+      <rect x="4" y="4" width="56" height="56" rx="16"/>
+    </clipPath>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#qp-bg)"/>
+  <g clip-path="url(#qp-clip)" opacity="0.45">
+    <circle cx="50" cy="10" r="19" fill="#5CE1B9" opacity="0.13"/>
+    <circle cx="12" cy="55" r="15" fill="#8CA8FF" opacity="0.12"/>
+  </g>
+  <circle cx="32" cy="32" r="18.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <circle cx="32" cy="32" r="16" fill="none" stroke="#29456B" stroke-width="5"/>
+  <circle cx="32" cy="32" r="16" fill="none" stroke="url(#qp-arc)" stroke-width="5" stroke-linecap="round" stroke-dasharray="66.35 100.53" transform="rotate(-90 32 32)"/>
+  <circle cx="32" cy="32" r="2.6" fill="#F5FAFF" opacity="0.92"/>
+  <circle cx="18.55" cy="40.55" r="3.6" fill="#FFC857" stroke="#101D36" stroke-width="1.5"/>
+</svg>
