@@ -40,21 +40,19 @@ See [docs/architecture.md](docs/architecture.md) for the code map and API surfac
 
 ## Install
 
-Once the package is published to npm:
-
-```sh
-dsh plugin --profile web add dsh-quota-pulse
-```
-
-For DSH Desktop, open **Plugins → Add plugin**, enter `dsh-quota-pulse`, and install/enable it.
-
 From the GitHub repository (source is already ready to run; no build step):
 
 ```sh
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-Desktop: use **Plugins → Add plugin** with the repository address. On this machine the plugin is already installed from its local checkout for testing.
+Or install the prebuilt tarball attached to the [v0.1.0 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.0):
+
+```sh
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.0/dsh-quota-pulse-0.1.0.tgz
+```
+
+For DSH Desktop, open **Plugins → Add plugin** and enter the GitHub address or the release tarball URL, then install/enable it. On this machine the plugin is already installed from its local checkout for testing. (The package name is `dsh-quota-pulse`; an npm publication is optional and is not required for either install route above.)
 
 If DSH asks to restart after installation, restart it; other bundles often reload live.
 

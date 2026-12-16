@@ -40,21 +40,19 @@
 
 ## 安装
 
-发布到 npm 后：
-
-```sh
-dsh plugin --profile web add dsh-quota-pulse
-```
-
-DSH Desktop 用户在 **插件 → 添加插件** 中输入 `dsh-quota-pulse`，然后安装并启用。
-
 从 GitHub 仓库安装（源码无需构建）：
 
 ```sh
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-Desktop 用户在 **插件 → 添加插件** 中填写仓库地址。本机已从本地工作目录安装本插件用于测试。
+也可以安装 [v0.1.0 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.0) 中附带的预构建压缩包：
+
+```sh
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.0/dsh-quota-pulse-0.1.0.tgz
+```
+
+DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Release 压缩包地址，然后安装并启用。本机已从本地工作目录安装本插件用于测试。（包名是 `dsh-quota-pulse`；发布 npm 包是可选的，不是上述两种安装方式的必要条件。）
 
 安装后若 DSH 提示需要重启，请重启；其他情况下通常会热重载生效。
 
