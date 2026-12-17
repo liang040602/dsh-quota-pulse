@@ -6,9 +6,14 @@
  * keeps historical bills.
  */
 
-import { BUILTIN_ORIGINS, SOURCE_DEFAULT_REFS } from './config.js'
+import { BUILTIN_ORIGINS, MAGPIE_DEFAULT_BASE_URL, SOURCE_DEFAULT_REFS } from './config.js'
 
 export const SOURCE_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'magpie',
+    name: 'Magpie gateway',
+    modes: Object.freeze(['quotas']),
+  }),
   Object.freeze({
     id: 'deepseek',
     name: 'DeepSeek',
@@ -38,7 +43,7 @@ export const SOURCE_CATALOG = Object.freeze([
 
 export class SourceError extends Error {
   /**
-   * @param {'auth'|'http'|'parse'|'network'|'config'} kind
+   * @param {'auth'|'http'|'parse'|'network'|'config'|'empty'} kind
    * @param {string} message
    */
   constructor(kind, message) {
@@ -458,6 +463,119 @@ export async function readOpenAIOrganizationSpend({ apiKey, now, signal, fetchJs
       monthEnd: range.end,
     },
   }
+}
+
+// ── Magpie gateway ──────────────────────────────────────────────────────────
+
+const MAGPIE_WINDOW_IDS = new Map([
+  ['5 hours', '5h'], ['5 hour', '5h'], ['5h', '5h'],
+  ['7 days', '7d'], ['7 day', '7d'], ['7d', '7d'],
+  ['month', '30d'], ['monthly', '30d'], ['30 days', '30d'], ['30 day', '30d'], ['30d', '30d'],
+])
+
+function magpieWindowId(rawName) {
+  if (typeof rawName !== 'string') return undefined
+  const key = rawName.trim().toLowerCase().replace(/\s+/g, ' ')
+  return MAGPIE_WINDOW_IDS.get(key)
+}
+
+/**
+ * Magpie shows a balance as a localized currency string (for example `¥12.54`
+ * or `$3.00`). Convert only forms whose currency is explicit; anything else is
+ * preserved as text by the caller rather than guessing a currency.
+ */
+function parseMagpieBalance(value) {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  const match = /^(US\$|\$|¥|￥|€|£)?\s*(-?[\d,]+(?:\.\d+)?)\s*(CNY|RMB|USD|EUR|GBP|元)?$/i.exec(trimmed)
+  if (match === null) return undefined
+  const amount = Number(match[2].replace(/,/g, ''))
+  if (!Number.isFinite(amount)) return undefined
+  const suffix = match[3]?.toUpperCase()
+  const currency = suffix === 'RMB' || suffix === '元' ? 'CNY'
+    : suffix === 'CNY' || suffix === 'USD' || suffix === 'EUR' || suffix === 'GBP' ? suffix
+      : match[1] === 'US$' ? 'USD'
+        : match[1] === '€' ? 'EUR'
+          : match[1] === '£' ? 'GBP'
+            : match[1] === '$' ? 'USD'
+              : match[1] === '¥' || match[1] === '￥' ? 'CNY'
+                : undefined
+  if (currency === undefined) return undefined
+  return { amount, currency }
+}
+
+function parseMagpieWindow(raw, index) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const used = toFiniteNumber(raw.used)
+  if (used === undefined) return undefined
+  const name = typeof raw.name === 'string' ? raw.name.trim() : ''
+  const mapped = magpieWindowId(name)
+  const resetsAt = normalizeResetAt(raw.resetsAt)
+  return {
+    id: mapped ?? `magpie-${index}`,
+    usedPercent: clampPercent(used),
+    ...(mapped === undefined && name !== '' ? { label: name.slice(0, 48) } : {}),
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+  }
+}
+
+/**
+ * Parse Magpie's local GET /v1/magpie/quotas snapshot. Magpie may track several
+ * upstream accounts behind one DSH provider; each is kept separate so the UI can
+ * choose the account named by the active model (for example opencode-go/model).
+ */
+export function parseMagpieQuotas(payload) {
+  const root = asRecord(payload)
+  if (root === undefined || !Array.isArray(root.data)) {
+    throw new SourceError('parse', 'Magpie quota response contains no data list')
+  }
+  const accounts = []
+  for (const raw of root.data) {
+    const item = asRecord(raw)
+    if (item === undefined) continue
+    const provider = typeof item.provider === 'string' ? item.provider.trim() : ''
+    if (provider === '') continue
+    const name = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim() : provider
+    const windows = []
+    if (Array.isArray(item.windows)) {
+      item.windows.forEach((window, index) => {
+        const parsed = parseMagpieWindow(window, index)
+        if (parsed !== undefined) windows.push(parsed)
+      })
+    }
+    const account = {
+      provider,
+      name,
+      kind: typeof item.kind === 'string' && item.kind !== '' ? item.kind : (windows.length > 0 ? 'plan' : 'balance'),
+      windows,
+    }
+    if (item.balance !== undefined && item.balance !== null) {
+      const balance = parseMagpieBalance(item.balance)
+      if (balance === undefined) {
+        if (typeof item.balance === 'string' && item.balance.trim() !== '') account.balanceText = item.balance.trim().slice(0, 48)
+        else if (typeof item.balance === 'number' && Number.isFinite(item.balance)) account.balanceText = String(item.balance)
+      } else {
+        account.balance = balance
+      }
+    }
+    if (windows.length === 0 && account.balance === undefined && account.balanceText === undefined) continue
+    if (item.last === true) account.last = true
+    accounts.push(account)
+  }
+  if (accounts.length === 0) {
+    throw new SourceError('empty', 'Magpie has not reported any quota accounts yet')
+  }
+  return { windows: [], magpieAccounts: accounts }
+}
+
+/** Read the current account quotas from a local or remote Magpie gateway. */
+export async function readMagpieQuotas({ baseUrl, apiKey, signal, fetchImpl, timeoutMs, now: _now } = {}) {
+  const origin = (typeof baseUrl === 'string' && baseUrl.trim() !== '' ? baseUrl.trim() : MAGPIE_DEFAULT_BASE_URL).replace(/\/v\d+$/i, '').replace(/\/+$/, '')
+  const fetchJson = createJsonFetcher({ fetchImpl, signal, timeoutMs })
+  const headers = { accept: 'application/json' }
+  if (typeof apiKey === 'string' && apiKey.trim() !== '') headers.authorization = `Bearer ${apiKey.trim()}`
+  const payload = await fetchJson({ url: `${origin}/v1/magpie/quotas`, headers, redirect: 'error' })
+  return parseMagpieQuotas(payload)
 }
 
 // ── HTTP transport ──────────────────────────────────────────────────────────

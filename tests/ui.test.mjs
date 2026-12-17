@@ -410,3 +410,78 @@ test('composer strip subscribes to the live store and drops out when its provide
     dom.window.document.getElementById('root').innerHTML = ''
   }
 })
+
+test('settings show every Magpie upstream quota without requiring a local gateway key', async () => {
+  const window = dom.window
+  const document = window.document
+  const reading = {
+    windows: [],
+    magpieAccounts: [
+      {
+        provider: 'opencode-go', name: 'OpenCode Go', kind: 'plan', last: true,
+        windows: [
+          { id: '5h', usedPercent: 2, resetsAt: Date.now() + 3_600_000 },
+          { id: '7d', usedPercent: 26, resetsAt: Date.now() + 86_400_000 * 3 },
+          { id: '30d', usedPercent: 95, resetsAt: Date.now() + 86_400_000 * 18 },
+        ],
+      },
+      { provider: 'stepfun-cn', name: 'StepFun (China)', kind: 'balance', windows: [], balance: { amount: 12.54, currency: 'CNY' } },
+    ],
+    fetchedAt: Date.now(), stale: false,
+  }
+  const provider = {
+    id: 'magpie', name: 'Magpie', active: true, status: 'ready', sourceId: 'magpie', mode: 'quotas', target: 'auto', reason: 'auto',
+    baseUrl: 'http://127.0.0.1:3425', credential: null, reading,
+  }
+  const state = makeState({ providers: [provider] })
+  state.sources = [{ id: 'magpie', name: 'Magpie gateway', modes: ['quotas'], defaultRefs: {} }]
+  const server = mockFetch(() => state)
+  let mounted
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => {
+      mounted = mountClient(server.fetchImpl)
+      await flush()
+      const reg = mounted.registration('settings.section')
+      root.render(React.createElement(reg.component, { t: mounted.translate, ...reg.options.inject() }))
+      await flush()
+    })
+    const container = document.getElementById('root')
+    const card = container.querySelector('.qp-provider[data-provider="magpie"]')
+    assert.ok(card)
+    assert.match(card.textContent, /OpenCode Go/)
+    assert.match(card.textContent, /StepFun \(China\)/)
+    assert.match(card.textContent, /2%/)
+    assert.match(card.textContent, /26%/)
+    assert.match(card.textContent, /95%/)
+    assert.match(card.textContent, /¥12\.54/)
+    assert.match(card.textContent, /Gateway quotas/)
+    assert.match(card.textContent, /Magpie gateway/)
+    assert.equal(card.textContent.includes('Not configured'), false)
+    assert.equal(card.textContent.includes('Credential not configured'), false)
+    const select = card.querySelector('select')
+    assert.equal(select.value, 'auto')
+    assert.equal([...select.options].some(option => option.value === 'magpie:quotas'), true)
+    const details = card.querySelector('details')
+    details.open = true
+    assert.match(details.textContent, /Reads quotas directly from the Magpie gateway/)
+    const urlInput = [...details.querySelectorAll('input')].find(input => input.type === 'url')
+    assert.ok(urlInput)
+    assert.equal(urlInput.placeholder, 'http://127.0.0.1:3425')
+
+    mounted.setLocale('zh')
+    await act(async () => {
+      const reg = mounted.registration('settings.section')
+      root.render(React.createElement(reg.component, { t: mounted.translate, ...reg.options.inject() }))
+      await flush()
+    })
+    const zhCard = container.querySelector('.qp-provider[data-provider="magpie"]')
+    assert.match(zhCard.textContent, /网关配额/)
+    assert.match(zhCard.textContent, /OpenCode Go/)
+    assert.match(zhCard.textContent, /StepFun \(China\)/)
+    assert.match(zhCard.textContent, /直接读取 DSH 所用 Magpie 网关的配额/)
+  } finally {
+    await act(async () => root.unmount())
+    mounted?.dispose()
+  }
+})

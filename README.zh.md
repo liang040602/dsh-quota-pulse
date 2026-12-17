@@ -2,7 +2,7 @@
 
 在当前模型旁边，看见账户余额与套餐额度。
 
-用量脉搏是一个面向 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的社区插件。它会读取当前模型供应商背后的账户，并在输入框上方用一条紧凑的状态栏显示账户级读数：钱包余额、带重置倒计时的编程套餐窗口，或 OpenAI 组织的本月消费。它不做单回合成本估算，不记账，也不保存历史账单。
+用量脉搏是一个面向 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的社区插件。它会读取当前模型供应商背后的账户，并在输入框上方用一条紧凑的状态栏显示账户级读数：钱包余额、带重置倒计时的编程套餐窗口、Magpie 已为你的网关账号采集的上游配额，或 OpenAI 组织的本月消费。它不做单回合成本估算，不记账，也不保存历史账单。
 
 [English](README.md) | **中文**
 
@@ -10,6 +10,7 @@
 
 - **输入框上方一行读数。** 显示供应商、余额或已用百分比、SVG 进度环及重置倒计时。进度环达到预警阈值变琥珀色，达到严重阈值变红色。
 - **复用 DSH 已有配置。** 已识别的供应商自动检测，并使用 DSH 凭据服务和环境变量回退。`deepseek-account` 直接读取你在 DSH 中登录的账号余额，不需要 API Key。
+- **一条路由背后的 Magpie 用量。** 自动识别 `magpie`、`magpie-responses`、`magpie-anthropic`。状态栏按当前模型 ID 的供应商前缀显示对应的上游额度或余额（例如 `opencode-go/...` 显示 OpenCode Go），设置页则列出 Magpie 已汇总的全部账号。本机 Magpie 无需密钥，网关地址跟随 DSH 中供应商配置的 `baseURL`。
 - **逐个供应商配置。** 可选择自动识别、指定来源／模式或隐藏；需要时可覆盖凭据名称与 API 地址。
 - **密钥只留在宿主。** 浏览器只拿到脱敏后的读数和凭据**状态**；密钥值不会进入配置、RPC 状态、日志或 HTML。可在设置页通过 DSH 凭据服务保存密钥。
 - **如实的过期状态。** 同一账户身份下，后续刷新失败会保留上次成功读数，标记为已过期，并在悬停提示里说明原因。切换账号或 Token 后绝不复用上一个账号的读数。
@@ -20,6 +21,7 @@
 
 | 来源 | 模式 | 显示内容 | 默认凭据名称 |
 |---|---|---|---|
+| Magpie 网关 | `magpie:quotas` | Magpie 为当前模型上游供应商采集的账户额度和余额（设置页列出全部已报告账号） | localhost 无需名称；若有 `MAGPIE_GATEWAY_KEY` 则转发给网关；远程网关必须设置独立凭据名称 |
 | DeepSeek | `deepseek:account` | 通过 DSH 账号登录读取充值与赠送钱包（CNY 或 USD） | 无需名称——使用 DSH 登录 |
 | DeepSeek | `deepseek:api` | API Key 钱包余额，以及充值／赠送构成 | `DEEPSEEK_API_KEY` |
 | z.ai / 智谱 GLM | `zai:coding-plan` | 5 小时与 7 天已用百分比和重置时间 | `ZAI_API_KEY`、`GLM_API_KEY`、`ZHIPU_API_KEY` |
@@ -46,10 +48,10 @@
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-也可以安装 [v0.1.1 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.1) 中附带的预构建压缩包：
+也可以安装 [v0.2.0 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.2.0) 中附带的预构建压缩包：
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.1/dsh-quota-pulse-0.1.1.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.2.0/dsh-quota-pulse-0.2.0.tgz
 ```
 
 DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Release 压缩包地址，然后安装并启用。本机已从本地工作目录安装本插件用于测试。（包名是 `dsh-quota-pulse`；发布 npm 包是可选的，不是上述两种安装方式的必要条件。）
@@ -119,6 +121,7 @@ DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Rel
 - 每个供应商路由一份读数；解析为同一来源和同一凭据的多个路由共享缓存。
 - 自动识别依据供应商 ID；ID 不常见的供应商需要手动选择来源，本版本不读取 DSH 供应商定义中的接口地址来推断。
 - `z.ai / GLM`、`Kimi Code` 与 `OpenCode Zen Go` 的套餐接口属于供应商侧用量接口，可能变化。解析失败时保留上次成功读数并标为过期，不会编造数字。
+- Magpie 读数来自 Magpie 已在 `GET /v1/magpie/quotas` 汇总的额度／余额卡片，不是逐请求的 Token 或费用统计。如果 Magpie 尚未采集某个供应商的额度，请先在 Magpie 中配置或刷新该账号。状态栏按模型的上游前缀匹配账号，无法匹配时回退到 Magpie 最近服务的账号；插件不会估算缺失的额度。
 - 设置页需要 DSH Web／Desktop。本包在 DSH `0.3.0-rc.3` 上构建并完成注册验证；未验证更旧或更新版本。
 - 自动测试不调用真实供应商账户；夹具测试不代表某个具体账号的返回结构或当前价格。
 
@@ -126,7 +129,7 @@ DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Rel
 
 ```sh
 npm install
-npm run check       # 语法检查 + 51 项测试
+npm run check       # 语法检查 + 64 项测试
 npm pack --dry-run  # 检查实际发布文件
 ```
 

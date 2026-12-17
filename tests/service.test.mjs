@@ -39,6 +39,34 @@ function costsPage(total) {
   }
 }
 
+function magpieQuotasPayload() {
+  return {
+    object: 'list',
+    data: [
+      {
+        provider: 'opencode-go',
+        name: 'OpenCode Go',
+        kind: 'plan',
+        last: true,
+        windows: [
+          { name: '5 hours', used: 2, remaining: 98, resetsAt: '2026-12-17T13:35:40Z' },
+          { name: '7 days', used: 26, remaining: 74, resetsAt: '2026-12-21T00:00:00Z' },
+          { name: 'Month', used: 95, remaining: 5, resetsAt: '2027-01-05T11:04:55Z' },
+        ],
+        readAt: '2026-12-17T17:05:49.4268687+08:00',
+      },
+      {
+        provider: 'stepfun-cn',
+        name: 'StepFun (China)',
+        kind: 'balance',
+        windows: [],
+        balance: '¥12.54',
+        readAt: '2026-12-17T17:05:49.20197+08:00',
+      },
+    ],
+  }
+}
+
 function createHarness(options = {}) {
   let configValue = structuredClone(options.config ?? {})
   let providers = options.providers ?? [{ id: 'deepseek-official', name: 'DeepSeek' }]
@@ -81,6 +109,13 @@ function createHarness(options = {}) {
     async edit(entry, change) {
       configValue = change(structuredClone(configValue), {})
       for (const listener of events.get('loader/volatile-update') ?? []) listener()
+    },
+    entries() {
+      if (options.endpointProviders === undefined) return []
+      return [{
+        options: { id: 'llm-pi-ai' },
+        fiber: { config: { providers: options.endpointProviders } },
+      }]
     },
   }
   const services = {
@@ -328,6 +363,78 @@ test('DeepSeek account mode uses the DSH sign-in, follows account changes, and n
   assert.equal(signedOut.providers[0].error.code, 'account_sign_in')
   assert.equal(JSON.stringify(signedOut).includes('account-secret-token'), false)
   assert.equal(JSON.stringify(signedOut).includes('another-account-secret'), false)
+})
+
+test('Magpie routes auto-detect, follow the DSH gateway endpoint, and work locally without a gateway key', async () => {
+  const harness = createHarness({
+    providers: [
+      { id: 'magpie', name: 'Magpie' },
+      { id: 'magpie-responses', name: 'Magpie · Responses' },
+      { id: 'magpie-anthropic', name: 'Magpie · Anthropic' },
+    ],
+    endpointProviders: {
+      magpie: { baseURL: 'http://127.0.0.1:3425/v1' },
+      'magpie-responses': { baseURL: 'http://127.0.0.1:3425/v1' },
+      'magpie-anthropic': { baseURL: 'http://127.0.0.1:3425' },
+    },
+    credentials: {},
+    fetchImpl: async () => jsonResponse(magpieQuotasPayload()),
+  })
+  const state = await harness.service.buildState()
+  assert.deepEqual(state.providers.map(provider => provider.status), ['ready', 'ready', 'ready'])
+  assert.deepEqual(state.providers.map(provider => provider.sourceId), ['magpie', 'magpie', 'magpie'])
+  assert.deepEqual(state.providers.map(provider => provider.mode), ['quotas', 'quotas', 'quotas'])
+  assert.deepEqual(state.providers.map(provider => provider.baseUrl), ['http://127.0.0.1:3425', 'http://127.0.0.1:3425', 'http://127.0.0.1:3425'])
+  for (const provider of state.providers) {
+    assert.equal(provider.credential, null, 'a keyless local gateway is not an error')
+    assert.equal(provider.reading.magpieAccounts.length, 2)
+    assert.equal(provider.reading.magpieAccounts[0].provider, 'opencode-go')
+    assert.deepEqual(provider.reading.magpieAccounts[0].windows.map(window => [window.id, window.usedPercent]), [['5h', 2], ['7d', 26], ['30d', 95]])
+    assert.deepEqual(provider.reading.magpieAccounts[1].balance, { amount: 12.54, currency: 'CNY' })
+    assert.equal(provider.reading.magpieAccounts[1].provider, 'stepfun-cn')
+  }
+  assert.equal(harness.calls.length, 1, 'the three routes share one gateway quota snapshot')
+  assert.equal(harness.calls[0].url, 'http://127.0.0.1:3425/v1/magpie/quotas')
+  assert.equal(harness.calls[0].init.headers.authorization, undefined)
+  assert.equal(harness.calls[0].init.method, 'GET')
+})
+
+test('Magpie forwards the configured gateway key without exposing it and keeps the previous snapshot on failure', async () => {
+  let fail = false
+  const harness = createHarness({
+    providers: [{ id: 'magpie', name: 'Magpie' }],
+    endpointProviders: { magpie: { baseURL: 'http://127.0.0.1:3425/v1' } },
+    credentials: { MAGPIE_GATEWAY_KEY: 'mgw-super-secret-key' },
+    fetchImpl: async () => fail ? new Response('{}', { status: 503 }) : jsonResponse(magpieQuotasPayload()),
+  })
+  const first = await harness.service.buildState()
+  assert.equal(first.providers[0].status, 'ready')
+  assert.equal(first.providers[0].credential.ref, 'MAGPIE_GATEWAY_KEY')
+  assert.equal(first.providers[0].credential.configured, true)
+  assert.equal(first.providers[0].reading.stale, false)
+  assert.equal(harness.calls[0].init.headers.authorization, 'Bearer mgw-super-secret-key')
+  assert.equal(JSON.stringify(first).includes('mgw-super-secret-key'), false)
+  fail = true
+  const second = await harness.service.buildState({ force: true })
+  assert.equal(second.providers[0].status, 'ready')
+  assert.equal(second.providers[0].reading.stale, true)
+  assert.equal(second.providers[0].reading.error.kind, 'http')
+  assert.equal(second.providers[0].reading.magpieAccounts[0].windows[2].usedPercent, 95)
+  assert.equal(JSON.stringify(second).includes('mgw-super-secret-key'), false)
+})
+
+test('a remote Magpie hint without a credential is rejected without falling back to an anonymous remote call', async () => {
+  const harness = createHarness({
+    providers: [{ id: 'magpie', name: 'Magpie' }],
+    endpointProviders: { magpie: { baseURL: 'https://remote.example/v1' } },
+    credentials: {},
+    fetchImpl: async () => jsonResponse(magpieQuotasPayload()),
+  })
+  const state = await harness.service.buildState()
+  assert.equal(state.providers[0].status, 'error')
+  assert.equal(state.providers[0].error.code, 'credential_required')
+  assert.equal(state.providers[0].baseUrl, 'https://remote.example')
+  assert.equal(harness.calls.length, 0)
 })
 
 test('state exposes hidden, unsupported, and unconfigured providers without making requests', async () => {

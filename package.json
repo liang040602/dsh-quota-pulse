@@ -1,7 +1,7 @@
 {
   "name": "dsh-quota-pulse",
-  "version": "0.1.1",
-  "description": "Shows the current model provider's account balance or coding-plan quota above the DSH composer.",
+  "version": "0.2.0",
+  "description": "Shows the current model provider's account balance, coding-plan quota or Magpie gateway quota above the DSH composer.",
   "type": "module",
   "license": "MIT",
   "author": "liang040602",

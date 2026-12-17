@@ -13,6 +13,13 @@ database.
   Vendor endpoints are isolated in adapters. The OpenAI Admin adapter is fixed to
   `https://api.openai.com/v1/organization/costs`, rejects redirects, reads every
   page, and returns a number only after all pages pass validation.
+- The Magpie adapter reads `GET /v1/magpie/quotas` at the gateway origin. Its
+  parser keeps each upstream account separate and normalizes Magpie windows and
+  localized balance strings. The host service reads the `baseURL` hints of live
+  `llm-pi-ai` providers through `configEditor`, so the local gateway port follows
+  DSH configuration. Loopback gateways work without a gateway key; a configured
+  `MAGPIE_GATEWAY_KEY` is forwarded as a Bearer token, and remote gateways need
+  their own credential name.
 - `src/host/service.js` owns credential selection, the in-memory reading cache,
   stale fallback, account identity checks for DeepSeek account mode, and the
   authenticated HTTP API.
@@ -33,7 +40,9 @@ identity and cannot resurrect the previous account's reading.
 
 - `conversation.input.dock` (`id: quota-pulse`, order 160): a compact account
   strip above the composer. It selects the provider from the session's
-  `modelSelection` projection and renders a cached reading.
+  `modelSelection` projection and renders a cached reading. For Magpie, the
+  model id's upstream prefix selects the matching quota account; otherwise the
+  last-served account is used.
 - `settings.section` (`id: quota-pulse`, order 45): the settings page under
   **Settings → Usage Pulse**.
 - `plugins.row.config` (`key: dsh-quota-pulse#quota-pulse`): the same settings

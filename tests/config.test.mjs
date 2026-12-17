@@ -182,3 +182,61 @@ test('custom endpoints never receive vendor-default credential names', () => {
   assert.equal(BUILTIN_ORIGINS.zai.includes('https://api.z.ai'), true)
   assert.deepEqual(resolveProvider('zhipu', pinnedToOfficial).credentialRefs, ['ZAI_API_KEY', 'GLM_API_KEY', 'ZHIPU_API_KEY'])
 })
+
+test('Magpie routes auto-detect behind the gateway and follow DSH endpoint hints', () => {
+  const config = defaults()
+  for (const provider of ['magpie', 'magpie-responses', 'magpie-anthropic', 'magpie-opencode']) {
+    const resolved = resolveProvider(provider, config, 'http://127.0.0.1:3425/v1')
+    assert.equal(resolved.status, 'ready', provider)
+    assert.equal(resolved.reason, 'auto', provider)
+    assert.equal(resolved.sourceId, 'magpie', provider)
+    assert.equal(resolved.mode, 'quotas', provider)
+    assert.equal(resolved.baseUrl, 'http://127.0.0.1:3425', provider)
+    assert.equal(resolved.baseUrlPinned, false, provider)
+    assert.deepEqual(resolved.credentialRefs, ['MAGPIE_GATEWAY_KEY'], provider)
+  }
+  const fallback = resolveProvider('magpie', config)
+  assert.equal(fallback.baseUrl, 'http://127.0.0.1:3425')
+  assert.equal(fallback.status, 'ready')
+  assert.deepEqual(fallback.credentialRefs, ['MAGPIE_GATEWAY_KEY'])
+})
+
+test('Magpie gateway can use a local override without a key, but remote overrides need a dedicated credential name', () => {
+  const base = { ...normalizeConfig({}), providers: {} }
+  const localConfig = normalizeConfig({
+    providers: { magpie: { target: 'magpie:quotas', baseUrl: 'http://localhost:4000/v1' } },
+  })
+  assert.equal(validateConfig(localConfig).ok, true)
+  const local = resolveProvider('magpie', localConfig)
+  assert.equal(local.baseUrl, 'http://localhost:4000')
+  assert.equal(local.baseUrlPinned, true)
+  assert.equal(local.reason, 'configured')
+  assert.deepEqual(local.credentialRefs, ['MAGPIE_GATEWAY_KEY'])
+
+  const autoLocal = normalizeConfig({ providers: { magpie: { target: 'auto', baseUrl: 'http://127.0.0.1:3430' } } })
+  assert.equal(validateConfig(autoLocal).ok, true)
+
+  const remoteWithoutKey = validateConfig({
+    ...base,
+    providers: { magpie: { target: 'magpie:quotas', baseUrl: 'https://magpie.example' } },
+  })
+  assert.equal(remoteWithoutKey.ok, false)
+  assert.match(remoteWithoutKey.errors.join(' '), /remote Magpie gateway needs its own credential name/)
+
+  const remoteConfig = normalizeConfig({
+    providers: { magpie: { target: 'magpie:quotas', baseUrl: 'https://magpie.example', credentialRef: 'REMOTE_MAGPIE_KEY' } },
+  })
+  assert.equal(validateConfig(remoteConfig).ok, true)
+  assert.deepEqual(resolveProvider('magpie', remoteConfig).credentialRefs, ['REMOTE_MAGPIE_KEY'])
+
+  const autoRemoteWithoutKey = validateConfig({
+    ...base,
+    providers: { magpie: { target: 'auto', baseUrl: 'https://magpie.example' } },
+  })
+  assert.equal(autoRemoteWithoutKey.ok, false)
+
+  // A DSH endpoint hint pointing off this computer never gets the local default key.
+  const hintedRemote = resolveProvider('magpie', defaults(), 'https://remote.example/v1')
+  assert.equal(hintedRemote.baseUrl, 'https://remote.example')
+  assert.deepEqual(hintedRemote.credentialRefs, [])
+})

@@ -16,6 +16,7 @@ import {
   TARGET_OPTIONS,
   TARGET_VALUES,
   isValidCredentialRef,
+  isLoopbackEndpoint,
   normalizeConfig,
   resolveProvider,
   validateConfig,
@@ -23,6 +24,7 @@ import {
 import {
   SourceError,
   parseDeepSeekAccountBalance,
+  readMagpieQuotas,
   readHttpTarget,
   sourceCatalogView,
 } from './sources.js'
@@ -74,6 +76,16 @@ function configSnapshot(input) {
     return undefined
   }
   return input
+}
+
+/** Read live loader references as plain values when inspecting another row. */
+function plainConfig(value) {
+  if (isRecord(value) && typeof value.get === 'function') return plainConfig(value.get())
+  if (Array.isArray(value)) return value.map(item => plainConfig(item))
+  if (isRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plainConfig(item)]))
+  }
+  return value
 }
 
 function safeMessage(error, fallback) {
@@ -135,6 +147,32 @@ export function createQuotaPulse(ctx, options = {}) {
     currentConfig = normalized
   }
 
+  /**
+   * DSH stores the actual endpoint of each model route in the `llm-pi-ai` row,
+   * which may be configured in a different layer than our plugin. Read its live
+   * config so a Magpie gateway on a non-default port is followed automatically.
+   * Absence or a malformed row degrades to the local default endpoint.
+   */
+  function readEndpointHints() {
+    const hints = {}
+    try {
+      const editor = getService('configEditor')
+      const entries = typeof editor?.entries === 'function' ? editor.entries() : []
+      const entry = Array.isArray(entries) ? entries.find(candidate => candidate?.options?.id === 'llm-pi-ai') : undefined
+      const config = plainConfig(entry?.fiber?.config ?? entry?.options?.config)
+      if (isRecord(config?.providers)) {
+        for (const [id, definition] of Object.entries(config.providers)) {
+          if (isRecord(definition) && typeof definition.baseURL === 'string' && definition.baseURL.trim() !== '') {
+            hints[id] = definition.baseURL.trim()
+          }
+        }
+      }
+    } catch {
+      // Endpoint discovery is an enhancement, never a reason to fail a refresh.
+    }
+    return hints
+  }
+
   const offVolatile = typeof ctx.on === 'function'
     ? ctx.on('loader/volatile-update', () => applyConfig(configSnapshot(configInput)))
     : undefined
@@ -151,6 +189,7 @@ export function createQuotaPulse(ctx, options = {}) {
   function providerList() {
     const seen = new Set()
     const providers = []
+    const endpointHints = readEndpointHints()
     const llm = getService('llm')
     let listed
     try {
@@ -162,7 +201,12 @@ export function createQuotaPulse(ctx, options = {}) {
       const id = typeof info?.id === 'string' ? info.id : ''
       if (id === '' || seen.has(id)) continue
       seen.add(id)
-      providers.push({ id, name: typeof info?.name === 'string' && info.name.trim() !== '' ? info.name : id, active: true })
+      providers.push({
+        id,
+        name: typeof info?.name === 'string' && info.name.trim() !== '' ? info.name : id,
+        active: true,
+        ...(typeof endpointHints[id] === 'string' ? { endpointHint: endpointHints[id] } : {}),
+      })
     }
     for (const id of Object.keys(currentConfig.providers)) {
       if (seen.has(id)) continue
@@ -335,7 +379,7 @@ export function createQuotaPulse(ctx, options = {}) {
   }
 
   async function providerState(provider, force) {
-    const resolved = resolveProvider(provider.id, currentConfig)
+    const resolved = resolveProvider(provider.id, currentConfig, provider.endpointHint)
     const common = { id: provider.id, name: provider.name, active: provider.active }
     if (resolved.status !== 'ready') {
       return { ...common, status: resolved.status, reason: resolved.reason, sourceId: resolved.sourceId ?? null, mode: resolved.mode ?? null, target: resolved.target }
@@ -369,6 +413,50 @@ export function createQuotaPulse(ctx, options = {}) {
         return { ...base, status: 'ready', credential: publicCredential(credential), reading, attemptedAt: entry.attemptedAt, ...(entry.error === null ? {} : { error: entry.error }) }
       }
       return { ...base, status: 'error', credential: publicCredential(credential), reading: null, error: entry.error, attemptedAt: entry.attemptedAt }
+    }
+
+    if (resolved.sourceId === 'magpie') {
+      // Loopback Magpie answers its read-only quota API without a key. If DSH
+      // already has the gateway key, forward it as a Bearer token so a
+      // key-protected or authenticated gateway works too. Never require a key
+      // for localhost: a stock Magpie install has no gateway key to configure.
+      const credential = await resolveCredential(resolved.credentialRefs ?? [])
+      const configured = credential?.configured === true && typeof credential.value === 'string' && credential.value !== ''
+      const endpoint = resolved.baseUrl
+      if (!configured && !isLoopbackEndpoint(endpoint)) {
+        if (credential === undefined) {
+          return {
+            ...base, status: 'error', reading: null, credential: null,
+            error: configError('credential_required', 'A remote Magpie gateway needs a dedicated credential name.'),
+            attemptedAt: null,
+          }
+        }
+        return {
+          ...base, status: 'error', reading: null, credential: publicCredential(credential),
+          error: configError('credential_missing', `No credential is configured for ${credential.ref}. Add it in DSH credentials or in Usage Pulse settings.`),
+          attemptedAt: null,
+        }
+      }
+      const shownCredential = configured ? publicCredential(credential) : null
+      const key = sha256(JSON.stringify([
+        'magpie', 'quotas', endpoint ?? '',
+        configured ? sha256(credential.value) : '',
+      ]))
+      let entry = cache.get(key)
+      if (!fresh(entry, force)) {
+        entry = await refresh(key, () => readMagpieQuotas({
+          ...(endpoint === undefined ? {} : { baseUrl: endpoint }),
+          ...(configured ? { apiKey: credential.value } : {}),
+          signal: lifecycle.signal,
+          fetchImpl,
+          timeoutMs,
+        }))
+      }
+      const reading = entryView(entry)
+      if (reading !== undefined) {
+        return { ...base, status: 'ready', credential: shownCredential, reading, attemptedAt: entry.attemptedAt, ...(entry.error === null ? {} : { error: entry.error }) }
+      }
+      return { ...base, status: 'error', credential: shownCredential, reading: null, error: entry.error, attemptedAt: entry.attemptedAt }
     }
 
     if (!Array.isArray(resolved.credentialRefs) || resolved.credentialRefs.length === 0) {

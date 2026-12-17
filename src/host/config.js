@@ -8,6 +8,7 @@
 export const PACKAGE_NAME = 'dsh-quota-pulse'
 export const ROW_ID = 'quota-pulse'
 export const API_PREFIX = '/quota-pulse'
+export const MAGPIE_DEFAULT_BASE_URL = 'http://127.0.0.1:3425'
 
 export const TARGET_OPTIONS = Object.freeze([
   Object.freeze({ value: 'auto' }),
@@ -18,6 +19,7 @@ export const TARGET_OPTIONS = Object.freeze([
   Object.freeze({ value: 'kimi:api', sourceId: 'kimi', mode: 'api' }),
   Object.freeze({ value: 'kimi:coding-plan', sourceId: 'kimi', mode: 'coding-plan' }),
   Object.freeze({ value: 'opencode:coding-plan', sourceId: 'opencode', mode: 'coding-plan' }),
+  Object.freeze({ value: 'magpie:quotas', sourceId: 'magpie', mode: 'quotas' }),
   Object.freeze({ value: 'openai:admin', sourceId: 'openai', mode: 'admin' }),
 ])
 
@@ -71,6 +73,17 @@ export function validProviderId(value) {
 function isLoopbackHostname(hostname) {
   const host = hostname.toLowerCase()
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+}
+
+/** Whether a URL (already validated or a DSH endpoint hint) names this computer. */
+export function isLoopbackEndpoint(value) {
+  if (typeof value !== 'string' || value.trim() === '') return false
+  try {
+    const url = new URL(value.trim())
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isLoopbackHostname(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -190,12 +203,15 @@ export function validateConfig(raw) {
       if (setting.target === 'openai:admin' && credentialRef === '') {
         errors.push(`${label}: OpenAI organization spend requires a dedicated Admin credential name`)
       }
-      if (explicit && endpoint && !(BUILTIN_ORIGINS[explicit.sourceId] ?? []).includes(originOf(endpoint))) {
-        if (credentialRef === '') {
-          errors.push(`${label}: a custom endpoint needs its own credential name; vendor-default keys are never sent to a custom host`)
+      const customOrigin = explicit && endpoint && !(BUILTIN_ORIGINS[explicit.sourceId] ?? []).includes(originOf(endpoint))
+      if (customOrigin && explicit.sourceId === 'magpie') {
+        if (!isLoopbackEndpoint(endpoint) && credentialRef === '') {
+          errors.push(`${label}: a remote Magpie gateway needs its own credential name`)
         }
+      } else if (customOrigin && credentialRef === '') {
+        errors.push(`${label}: a custom endpoint needs its own credential name; vendor-default keys are never sent to a custom host`)
       }
-      if (setting.target === 'auto' && endpoint && credentialRef === '') {
+      if (setting.target === 'auto' && endpoint && !isLoopbackEndpoint(endpoint) && credentialRef === '') {
         errors.push(`${label}: a custom endpoint needs its own credential name`)
       }
     }
@@ -217,6 +233,9 @@ export function validateConfig(raw) {
 }
 
 const PROVIDER_HINTS = Object.freeze([
+  // A Magpie route can front any vendor, so its gateway name comes before
+  // vendor hints. Its model ids carry the upstream provider that owns the quota.
+  Object.freeze({ sourceId: 'magpie', pattern: /(?:^|[-_ ])magpie(?:$|[-_ ])/ }),
   Object.freeze({ sourceId: 'sub2api', pattern: /sub-?2-?api/ }),
   Object.freeze({ sourceId: 'zai', pattern: /(zai|zhipu|bigmodel|glm)/ }),
   Object.freeze({ sourceId: 'kimi', pattern: /(kimi|moonshot)/ }),
@@ -239,6 +258,7 @@ function kimiMode(providerId) {
 }
 
 function autoMode(sourceId, providerId) {
+  if (sourceId === 'magpie') return 'quotas'
   if (sourceId === 'deepseek') return providerId === 'deepseek-account' ? 'account' : 'api'
   if (sourceId === 'zai') return 'coding-plan'
   if (sourceId === 'kimi') return kimiMode(providerId)
@@ -248,6 +268,7 @@ function autoMode(sourceId, providerId) {
 
 function usesVendorDefaultRefs(sourceId, endpoint) {
   if (!endpoint) return true
+  if (sourceId === 'magpie' && isLoopbackEndpoint(endpoint)) return true
   const origin = originOf(endpoint)
   return origin !== undefined && (BUILTIN_ORIGINS[sourceId] ?? []).includes(origin)
 }
@@ -257,7 +278,7 @@ function usesVendorDefaultRefs(sourceId, endpoint) {
  * Resolution never reads credentials. It decides which credential names may be
  * tried and refuses to pair vendor-default names with a custom endpoint.
  */
-export function resolveProvider(provider, config) {
+export function resolveProvider(provider, config, endpointHint) {
   const providerId = typeof provider === 'string' ? provider : ''
   const entry = own(config.providers, providerId) ?? normalizeProviderSetting(undefined)
   const target = TARGET_VALUES.includes(entry.target) ? entry.target : 'auto'
@@ -309,7 +330,15 @@ export function resolveProvider(provider, config) {
     }
   }
 
-  const baseUrl = target === 'openai:admin' ? undefined : (entry.baseUrl || undefined)
+  let baseUrl = target === 'openai:admin' ? undefined : (entry.baseUrl || undefined)
+  if (sourceId === 'magpie') {
+    // Magpie's model routes and admin quotas share one origin. DSH already
+    // knows that origin as the provider's baseURL (`.../v1` for its OpenAI
+    // routes), so follow the live DSH configuration instead of hard-coding a port.
+    const hinted = typeof endpointHint === 'string' ? normalizeEndpoint(endpointHint) : null
+    const configured = baseUrl ?? hinted ?? MAGPIE_DEFAULT_BASE_URL
+    baseUrl = originOf(configured) ?? originOf(MAGPIE_DEFAULT_BASE_URL)
+  }
   let credentialRefs
   if (target === 'openai:admin') {
     credentialRefs = entry.credentialRef ? [entry.credentialRef] : []
@@ -329,12 +358,13 @@ export function resolveProvider(provider, config) {
     sourceId,
     mode,
     baseUrl,
-    baseUrlPinned: Boolean(baseUrl),
+    baseUrlPinned: Boolean(entry.baseUrl),
     credentialRefs,
   }
 }
 
 export const SOURCE_MODES = Object.freeze({
+  magpie: Object.freeze(['quotas']),
   deepseek: Object.freeze(['api', 'account']),
   zai: Object.freeze(['coding-plan']),
   kimi: Object.freeze(['api', 'coding-plan']),
@@ -343,6 +373,7 @@ export const SOURCE_MODES = Object.freeze({
 })
 
 export const SOURCE_DEFAULT_REFS = Object.freeze({
+  magpie: Object.freeze({ quotas: Object.freeze(['MAGPIE_GATEWAY_KEY']) }),
   deepseek: Object.freeze({ api: Object.freeze(['DEEPSEEK_API_KEY']), account: Object.freeze([]) }),
   zai: Object.freeze({ 'coding-plan': Object.freeze(['ZAI_API_KEY', 'GLM_API_KEY', 'ZHIPU_API_KEY']) }),
   kimi: Object.freeze({

@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
       modeApi: 'API balance',
       modeAccount: 'DSH account balance',
       modeCodingPlan: 'Coding plan',
+      modeQuotas: 'Gateway quotas',
       modeAdmin: 'Organization monthly spend',
       window5h: '5h',
       window7d: '7d',
@@ -136,7 +137,12 @@ window.__ModuleLoader__.load({
       optionKimiApi: 'Kimi / Moonshot · API balance',
       optionKimiCoding: 'Kimi Code · coding plan',
       optionOpenCode: 'OpenCode Zen Go · coding plan',
+      optionMagpie: 'Magpie · upstream quotas & balances',
       optionOpenAIAdmin: 'OpenAI · organization monthly spend (Admin key)',
+      magpieUpstream: 'Magpie upstream account: {name}',
+      noQuotaData: "Magpie hasn't reported any quota or balance data yet.",
+      magpieGatewayHint: 'Reads quotas directly from the Magpie gateway that DSH already uses. A local Magpie needs no API key; a remote gateway needs its own credential name.',
+      magpieGatewayLocal: 'Local gateway — key optional',
       usageBalance: 'Balance',
       usageWindows: 'Quota windows',
       usageSpend: 'Month-to-date spend',
@@ -194,6 +200,7 @@ window.__ModuleLoader__.load({
       modeApi: 'API 余额',
       modeAccount: 'DSH 账号余额',
       modeCodingPlan: '编程套餐',
+      modeQuotas: '网关配额',
       modeAdmin: '组织月消费',
       window5h: '5 小时',
       window7d: '7 天',
@@ -261,7 +268,12 @@ window.__ModuleLoader__.load({
       optionKimiApi: 'Kimi / Moonshot · API 余额',
       optionKimiCoding: 'Kimi Code · 编程套餐',
       optionOpenCode: 'OpenCode Zen Go · 编程套餐',
+      optionMagpie: 'Magpie · 上游套餐与余额',
       optionOpenAIAdmin: 'OpenAI · 组织月消费（Admin Key）',
+      magpieUpstream: 'Magpie 上游账号：{name}',
+      noQuotaData: 'Magpie 尚未报告任何配额或余额数据。',
+      magpieGatewayHint: '直接读取 DSH 所用 Magpie 网关的配额。本机 Magpie 无需 API Key；远程网关需要专用的凭据名称。',
+      magpieGatewayLocal: '本机网关——密钥可选',
       usageBalance: '余额',
       usageWindows: '套餐窗口',
       usageSpend: '本月消费',
@@ -470,7 +482,8 @@ window.__ModuleLoader__.load({
       return new Intl.DateTimeFormat(localeOf(t), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date)
     }
 
-    function windowLabel(id, t) {
+    function windowLabel(id, t, label) {
+      if (typeof label === 'string' && label !== '') return label
       switch (id) {
         case '5h': return t('window5h')
         case '7d': return t('window7d')
@@ -484,6 +497,7 @@ window.__ModuleLoader__.load({
     function modeLabel(mode, t) {
       if (mode === 'account') return t('modeAccount')
       if (mode === 'coding-plan') return t('modeCodingPlan')
+      if (mode === 'quotas') return t('modeQuotas')
       if (mode === 'admin') return t('modeAdmin')
       return t('modeApi')
     }
@@ -511,6 +525,7 @@ window.__ModuleLoader__.load({
       if (code === 'credential_required') return t('errorCredentialRequiredShort')
       if (code === 'account_sign_in') return t('errorAccountSignInShort')
       switch (error?.kind) {
+        case 'empty': return t('noQuotaData')
         case 'auth': return t('errorAuth')
         case 'http': return t('errorHttp')
         case 'parse': return t('errorParse')
@@ -586,23 +601,56 @@ window.__ModuleLoader__.load({
 
     // ── Reading renderers ────────────────────────────────────────────────────
 
+    function balanceText(reading) {
+      if (!reading) return ''
+      if (reading.balance && typeof reading.balance.amount === 'number' && typeof reading.balance.currency === 'string') {
+        return formatMoney(reading.balance.amount, reading.balance.currency)
+      }
+      return typeof reading.balanceText === 'string' ? reading.balanceText : ''
+    }
+
+    /**
+     * A Magpie route carries a model id such as `opencode-go/deepseek-v4.1-flash`;
+     * the prefix names the upstream account that owns the quota. Prefer an exact
+     * provider-prefix match, then Magpie's last-served account, then the first.
+     */
+    function pickMagpieAccount(reading, model) {
+      const accounts = Array.isArray(reading?.magpieAccounts) ? reading.magpieAccounts : []
+      if (accounts.length === 0) return undefined
+      if (typeof model === 'string' && model.trim() !== '') {
+        const id = model.trim()
+        const matches = accounts.filter(account => typeof account.provider === 'string' && (id === account.provider || id.startsWith(`${account.provider}/`)))
+        if (matches.length > 0) return matches.find(account => account.last === true) ?? matches[0]
+      }
+      return accounts.find(account => account.last === true) ?? accounts[0]
+    }
+
+    function readingForModel(reading, model) {
+      if (!reading || !Array.isArray(reading.magpieAccounts)) return reading
+      const account = pickMagpieAccount(reading, model)
+      if (account === undefined) return { ...reading, windows: [], balance: undefined, balanceText: undefined }
+      return { ...reading, ...account }
+    }
+
     function ReadingSummary(props) {
       const { reading, config, t, now, ringSize = 14 } = props
       if (!reading) return null
       const nodes = []
-      if (reading.balance) {
-        nodes.push(h('strong', { key: 'balance' }, formatMoney(reading.balance.amount, reading.balance.currency)))
+      const balance = balanceText(reading)
+      if (balance !== '') {
+        nodes.push(h('strong', { key: 'balance' }, balance))
       }
       if (Array.isArray(reading.windows)) {
         for (const window of reading.windows) {
           const severity = thresholdSeverity(window.usedPercent, config)
           const countdown = formatCountdown(window.resetsAt, now, t)
+          const label = windowLabel(window.id, t, window.label)
           nodes.push(h('span', {
             key: `window-${window.id}`, style: { display: 'inline-flex', alignItems: 'center', gap: '4px', color: severityColor(severity), whiteSpace: 'nowrap' },
-            title: `${windowLabel(window.id, t)}: ${formatPercent(window.usedPercent)}%${countdown ? ` · ${countdown}` : ''}`,
+            title: `${label}: ${formatPercent(window.usedPercent)}%${countdown ? ` · ${countdown}` : ''}`,
           },
           config.showRings ? h(Ring, { percent: window.usedPercent, size: ringSize }) : null,
-          h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, windowLabel(window.id, t)),
+          h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, label),
           h('strong', { style: { color: 'inherit', fontWeight: 600 } }, `${formatPercent(window.usedPercent)}%`),
           countdown ? h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, countdown) : null))
         }
@@ -619,7 +667,18 @@ window.__ModuleLoader__.load({
       return nodes.length === 0 ? h('span', null, '—') : nodes
     }
 
-    function buildTooltip(provider, data, t, now) {
+    function ProviderReadingSummary(props) {
+      const { reading } = props
+      if (!Array.isArray(reading?.magpieAccounts)) {
+        return h(ReadingSummary, { reading, config: props.config, t: props.t, now: props.now })
+      }
+      return h(React.Fragment, null, ...reading.magpieAccounts.map((account, index) =>
+        h('span', { key: `${account.provider}-${index}`, style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', minWidth: 0 } },
+          h('span', { style: { fontWeight: 500, color: 'var(--dsw-alias-label-primary)' } }, account.name),
+          h(ReadingSummary, { reading: account, config: props.config, t: props.t, now: props.now }))))
+    }
+
+    function buildTooltip(provider, data, t, now, model) {
       const lines = [`${t('brand')} · ${provider.name}`]
       if (provider.status !== 'ready') {
         if (provider.status === 'unsupported') {
@@ -634,10 +693,14 @@ window.__ModuleLoader__.load({
         }
         return lines.join('\n')
       }
-      const reading = provider.reading
+      const rawReading = provider.reading
+      const isMagpie = Array.isArray(rawReading?.magpieAccounts)
+      const selected = isMagpie ? pickMagpieAccount(rawReading, model) : undefined
+      const reading = isMagpie ? (selected ? { ...rawReading, ...selected } : { ...rawReading, windows: [], balance: undefined, balanceText: undefined }) : rawReading
       const cfg = data.config
       const label = sourceName(data, provider.sourceId)
       lines.push(t('tooltipSource', { source: label }))
+      if (isMagpie) lines.push(t('magpieUpstream', { name: selected?.name ?? '—' }))
       if (provider.reason === 'auto') {
         lines.push(t('tooltipAuto'))
       } else {
@@ -654,13 +717,15 @@ window.__ModuleLoader__.load({
             granted: formatMoney(reading.balance.granted, reading.balance.currency),
           }))
         }
+      } else if (typeof reading.balanceText === 'string' && reading.balanceText !== '') {
+        lines.push(`${t('usageBalance')}: ${reading.balanceText}`)
       }
       if (Array.isArray(reading.windows)) {
         for (const window of reading.windows) {
           const reset = typeof window.resetsAt === 'number' && Number.isFinite(window.resetsAt)
             ? ` (${t('tooltipResets', { time: formatResetTime(window.resetsAt, t) })})`
             : ''
-          lines.push(`${t('tooltipUsed', { label: windowLabel(window.id, t), percent: formatPercent(window.usedPercent) })}${reset}`)
+          lines.push(`${t('tooltipUsed', { label: windowLabel(window.id, t, window.label), percent: formatPercent(window.usedPercent) })}${reset}`)
         }
       }
       if (reading.spend && reading.spend.amount !== null && reading.spend.amount !== undefined) {
@@ -736,7 +801,9 @@ window.__ModuleLoader__.load({
       if (provider.status === 'hidden') return null
 
       const config = data.config
-      const title = buildTooltip(provider, data, t, now)
+      const rawReading = provider.reading
+      const magpieAccount = Array.isArray(rawReading?.magpieAccounts) ? pickMagpieAccount(rawReading, current.model) : undefined
+      const title = buildTooltip(provider, data, t, now, current.model)
       const nodes = []
       nodes.push(h(Dot, {
         key: 'dot',
@@ -747,15 +814,20 @@ window.__ModuleLoader__.load({
       if (config.showProviderLabel) {
         nodes.push(h('span', { key: 'provider', style: { color: 'var(--dsw-alias-label-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' } }, provider.name))
         nodes.push(separator('sep-label'))
+        if (magpieAccount) {
+          nodes.push(h('span', { key: 'upstream', style: { color: 'var(--dsw-alias-label-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '190px' } }, magpieAccount.name))
+          nodes.push(separator('sep-upstream'))
+        }
       }
 
-      if (provider.status === 'ready' && provider.reading) {
-        const reading = provider.reading
+      if (provider.status === 'ready' && rawReading) {
+        const reading = readingForModel(rawReading, current.model)
         const groups = []
-        if (reading.balance) {
+        const balance = balanceText(reading)
+        if (balance !== '') {
           groups.push(h('span', { key: 'balance', style: { display: 'inline-flex', alignItems: 'baseline', gap: '5px' } },
             h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, `${t('usageBalance')} `),
-            h('strong', { style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 } }, formatMoney(reading.balance.amount, reading.balance.currency))))
+            h('strong', { style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 } }, balance)))
         }
         if (Array.isArray(reading.windows) && reading.windows.length > 0) {
           groups.push(h('span', { key: 'windows', style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', rowGap: '2px' } },
@@ -766,7 +838,7 @@ window.__ModuleLoader__.load({
                 key: window.id, style: { display: 'inline-flex', alignItems: 'center', gap: '4px', color: severityColor(severity), whiteSpace: 'nowrap' },
               },
               config.showRings ? h(Ring, { percent: window.usedPercent, size: 14, stroke: 2 }) : null,
-              h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, windowLabel(window.id, t)),
+              h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, windowLabel(window.id, t, window.label)),
               h('span', { style: { color: 'inherit', fontWeight: 600 } }, `${formatPercent(window.usedPercent)}%`),
               countdown ? h('span', { style: { color: 'var(--dsw-alias-label-secondary)', fontWeight: 400 } }, countdown) : null)
             })))
@@ -812,6 +884,7 @@ window.__ModuleLoader__.load({
       ['kimi:coding-plan', 'optionKimiCoding'],
       ['kimi:api', 'optionKimiApi'],
       ['opencode:coding-plan', 'optionOpenCode'],
+      ['magpie:quotas', 'optionMagpie'],
       ['openai:admin', 'optionOpenAIAdmin'],
       ['hidden', 'modeHiddenOption'],
     ]
@@ -934,6 +1007,17 @@ window.__ModuleLoader__.load({
             h(Tag, { tone: configured ? 'ok' : 'warn' }, configured ? t('signedIn') : t('notSignedIn'))),
           h('p', { className: 'qp-hint' }, t('accountHint')))
       }
+      if (provider.sourceId === 'magpie') {
+        const credential = provider.credential
+        return h('div', { className: 'qp-cred' },
+          credential ? h('div', { className: 'qp-cred-row' },
+            h('span', { className: 'qp-hint' }, t('savedCredential')),
+            h('code', null, credential.ref),
+            credential.configured
+              ? h(Tag, { tone: 'ok' }, credential.source ? t('configuredVia', { source: credential.source }) : t('configured'))
+              : h(Tag, { tone: 'neutral' }, t('magpieGatewayLocal'))) : null,
+          h('p', { className: 'qp-hint' }, t('magpieGatewayHint')))
+      }
       const credential = provider.credential
       if (!credential) {
         return h('div', { className: 'qp-cred' },
@@ -980,6 +1064,7 @@ window.__ModuleLoader__.load({
           credentialBlock(props))
       }
       const adminOnly = target === 'openai:admin'
+      const magpieTarget = target === 'magpie:quotas' || (target === 'auto' && provider.sourceId === 'magpie')
       const effective = provider.target === target && same(data.config, props.savedConfig)
       void effective
       return h('div', { className: 'qp-details-body' },
@@ -997,7 +1082,7 @@ window.__ModuleLoader__.load({
             h('span', null, t('baseUrl')),
             h('input', {
               className: 'qp-input', type: 'url', inputMode: 'url', autoComplete: 'off', spellCheck: false,
-              value: saved.baseUrl ?? '', placeholder: 'https://api.example.com',
+              value: saved.baseUrl ?? '', placeholder: magpieTarget ? 'http://127.0.0.1:3425' : 'https://api.example.com',
               onChange: event => update({ baseUrl: event.target.value }),
             })) : null),
         h('p', { className: 'qp-hint' }, t('credentialHint')),
@@ -1131,7 +1216,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'qp-reading', title: provider.error?.detail ?? '' },
               provider.status === 'ready' && provider.reading
                 ? h(React.Fragment, null,
-                  h(ReadingSummary, { reading: provider.reading, config: data.config, t, now }),
+                  h(ProviderReadingSummary, { reading: provider.reading, config: data.config, t, now }),
                   provider.reading.stale ? h('span', { className: 'qp-reading-err' }, `⚠ ${t('staleShort')}`) : null,
                   h('span', { style: { opacity: .85 } }, `${sourceLabel} · ${modeLabel(provider.mode, t)}`),
                   typeof provider.reading.fetchedAt === 'number' ? h('span', null, t('updatedAgo', { age: formatAge(provider.reading.fetchedAt, now, t) })) : null)

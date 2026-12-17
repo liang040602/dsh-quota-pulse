@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+- Add Magpie gateway support (`magpie:quotas`). `magpie`, `magpie-responses`
+  and `magpie-anthropic` auto-detect behind the gateway.
+- Read the gateway's collected quota/balance accounts from
+  `GET /v1/magpie/quotas`, normalize 5-hour, 7-day and monthly windows, reset
+  times and localized balances.
+- Status strip and tooltip choose the upstream account named by the active
+  model's provider prefix (e.g. `opencode-go/...`), with last-served fallback.
+  Settings list every quota account Magpie reports for a route.
+- Follow the DSH `llm-pi-ai` `baseURL` endpoint hint (default
+  `http://127.0.0.1:3425`), forward an existing `MAGPIE_GATEWAY_KEY` when
+  present, allow keyless loopback access, and require a dedicated credential
+  name before sending Magpie credentials to a remote gateway.
+- Add parser, service, status rendering and settings tests (64 checks total).
+
 ## 0.1.1
 
 - Keep the HTTP timeout timer referenced until the request settles, fixing the

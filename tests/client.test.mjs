@@ -290,3 +290,90 @@ test('provider names and error details are escaped by React rather than injected
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/)
   mounted.dispose()
 })
+
+function magpieStatusData() {
+  return readState({
+    config: { showRings: true, warnPercent: 80, criticalPercent: 95 },
+    providers: [{
+      id: 'magpie', name: 'Magpie', active: true, status: 'ready', sourceId: 'magpie', mode: 'quotas', target: 'auto', reason: 'auto',
+      credential: { ref: 'MAGPIE_GATEWAY_KEY', configured: true, source: 'stored', writable: true },
+      reading: {
+        windows: [],
+        magpieAccounts: [
+          {
+            provider: 'opencode-go', name: 'OpenCode Go', kind: 'plan', last: true,
+            windows: [
+              { id: '5h', usedPercent: 2, resetsAt: Date.now() + 3_600_000 },
+              { id: '7d', usedPercent: 26, resetsAt: Date.now() + 86_400_000 * 3 },
+              { id: '30d', usedPercent: 95, resetsAt: Date.now() + 86_400_000 * 18 },
+            ],
+          },
+          { provider: 'stepfun-cn', name: 'StepFun (China)', kind: 'balance', windows: [], balance: { amount: 12.54, currency: 'CNY' } },
+        ],
+        fetchedAt: Date.now() - 5000, stale: false,
+      },
+    }],
+  })
+}
+
+test('Magpie provider chooses the upstream quota account named by the active model', () => {
+  const mounted = mountClient()
+  const data = magpieStatusData()
+  const opencode = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'opencode-go/deepseek-v4.1-flash-fast' } })
+  assert.match(opencode, /data-provider="magpie"/)
+  assert.match(opencode, /OpenCode Go/)
+  assert.match(opencode, /5h/)
+  assert.match(opencode, /2%/)
+  assert.match(opencode, /7d/)
+  assert.match(opencode, /26%/)
+  assert.match(opencode, /30d/)
+  assert.match(opencode, /95%/)
+  assert.match(opencode, /Magpie upstream account: OpenCode Go/)
+  assert.match(opencode, /30d: 95% used/)
+  assert.equal(opencode.includes('¥12.54'), false, 'unrelated StepFun balance stays out of an OpenCode status line')
+  assert.equal(opencode.includes('NaN'), false)
+
+  const stepfun = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'stepfun-cn/step-5' } })
+  assert.match(stepfun, /StepFun \(China\)/)
+  assert.match(stepfun, /¥12\.54/)
+  assert.match(stepfun, /Magpie upstream account: StepFun \(China\)/)
+  assert.equal(stepfun.includes('7d'), false, 'quota windows of a different upstream account stay hidden')
+  assert.equal(stepfun.includes('30d'), false)
+
+  const fallback = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'unknown-upstream/model' } })
+  assert.match(fallback, /OpenCode Go/, 'without a provider prefix, fall back to Magpie last-served account')
+  assert.match(fallback, /95%/)
+  mounted.dispose()
+})
+
+test('Magpie route labels preserve unknown window names and honor display options', () => {
+  const mounted = mountClient()
+  const data = magpieStatusData()
+  const account = data.providers[0].reading.magpieAccounts[0]
+  account.windows.push({ id: 'magpie-3', label: 'Custom cadence', usedPercent: 12.5, resetsAt: Date.now() + 86_400_000 })
+  const html = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'opencode-go/model' } })
+  assert.match(html, /Custom cadence/)
+  assert.match(html, /12\.5%/)
+  assert.match(html, /title="[^"]*Custom cadence: 12\.5% used/)
+
+  data.config.showProviderLabel = false
+  data.config.showRings = false
+  const compact = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'opencode-go/model' } })
+  assert.equal(/<svg/.test(compact), false)
+  assert.equal(/Magpie<\/span><span aria-hidden/.test(compact), false)
+  assert.match(compact, /95%/, 'quota numbers stay visible without provider label or rings')
+  mounted.dispose()
+})
+
+test('Magpie reports a missing quota snapshot with a specific message', () => {
+  const mounted = mountClient()
+  const data = readState({
+    providers: [{
+      id: 'magpie', name: 'Magpie', active: true, status: 'error', sourceId: 'magpie', mode: 'quotas', target: 'auto', reason: 'auto',
+      credential: null, reading: null, error: { kind: 'empty', detail: 'Magpie has not reported any quota accounts yet' },
+    }],
+  })
+  const html = renderStatus(mounted, data, { next: { provider: 'magpie', model: 'opencode-go/model' } })
+  assert.match(html, /Magpie hasn&#x27;t reported any quota or balance data yet\./)
+  mounted.dispose()
+})

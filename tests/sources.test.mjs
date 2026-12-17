@@ -4,12 +4,14 @@ import assert from 'node:assert/strict'
 import {
   SourceError,
   createJsonFetcher,
+  parseMagpieQuotas,
   parseDeepSeekAccountBalance,
   parseDeepSeekBalance,
   parseKimiUsage,
   parseMoonshotBalance,
   parseOpenCodeUsage,
   parseZaiUsage,
+  readMagpieQuotas,
   readHttpTarget,
   readOpenAIOrganizationSpend,
   utcMonthRange,
@@ -334,4 +336,92 @@ test('a pending request timeout is referenced until fetch settles, then released
   assert.equal(abortSeen, true)
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(countTimeouts(), baseline, 'the timeout handle must be cleared after the request settles')
+})
+
+test('Magpie quotas are split per upstream account with normalized windows, reset times and balance', () => {
+  const reading = parseMagpieQuotas({
+    object: 'list',
+    data: [
+      {
+        provider: 'opencode-go',
+        name: 'OpenCode Go',
+        kind: 'plan',
+        last: true,
+        windows: [
+          { name: '5 hours', used: 2, remaining: 98, resetsAt: '2026-12-17T13:35:40Z', spendWhy: 'short' },
+          { name: '7 days', used: 26.46, remaining: 73.54, resetsAt: '2026-12-21T00:00:00Z' },
+          { name: 'Month', used: 95, remaining: 5, resetsAt: '2027-01-05T11:04:55Z' },
+          { name: 'Custom cadence', used: 12.34, resetsAt: 'not-a-date' },
+          { name: 'invalid', used: 'n/a' },
+        ],
+      },
+      { provider: 'stepfun-cn', name: 'StepFun (China)', kind: 'balance', windows: [], balance: '¥12.54' },
+      { provider: 'broken', windows: [{}], balance: null },
+    ],
+  })
+  assert.equal(reading.windows.length, 0)
+  assert.equal(reading.magpieAccounts.length, 2)
+  const [go, stepfun] = reading.magpieAccounts
+  assert.equal(go.provider, 'opencode-go')
+  assert.equal(go.name, 'OpenCode Go')
+  assert.equal(go.kind, 'plan')
+  assert.equal(go.last, true)
+  assert.deepEqual(go.windows, [
+    { id: '5h', usedPercent: 2, resetsAt: Date.parse('2026-12-17T13:35:40Z') },
+    { id: '7d', usedPercent: 26.5, resetsAt: Date.parse('2026-12-21T00:00:00Z') },
+    { id: '30d', usedPercent: 95, resetsAt: Date.parse('2027-01-05T11:04:55Z') },
+    { id: 'magpie-3', usedPercent: 12.3, label: 'Custom cadence' },
+  ])
+  assert.equal(stepfun.provider, 'stepfun-cn')
+  assert.equal(stepfun.kind, 'balance')
+  assert.deepEqual(stepfun.balance, { amount: 12.54, currency: 'CNY' })
+  assert.equal(stepfun.last, undefined)
+})
+
+test('Magpie balance parser handles explicit currencies and preserves unknown formats as text', () => {
+  const parse = balance => parseMagpieQuotas({ data: [{ provider: 'p', name: 'P', windows: [], balance }] }).magpieAccounts[0]
+  assert.deepEqual(parse('US$3.00').balance, { amount: 3, currency: 'USD' })
+  assert.deepEqual(parse('$3.00').balance, { amount: 3, currency: 'USD' })
+  assert.deepEqual(parse('12.50 CNY').balance, { amount: 12.5, currency: 'CNY' })
+  assert.deepEqual(parse('€4.20').balance, { amount: 4.2, currency: 'EUR' })
+  assert.deepEqual(parse('£1.25').balance, { amount: 1.25, currency: 'GBP' })
+  assert.deepEqual(parse('¥0').balance, { amount: 0, currency: 'CNY' })
+  assert.equal(parse('120 credits').balance, undefined)
+  assert.equal(parse('120 credits').balanceText, '120 credits')
+  assert.throws(() => parse(undefined), error => error.kind === 'empty', 'an account with no usable quota or balance is dropped')
+})
+
+test('Magpie parser reports empty quota snapshots distinctly from invalid payloads', () => {
+  assert.throws(() => parseMagpieQuotas({ object: 'list', data: [] }), error => error instanceof SourceError && error.kind === 'empty')
+  assert.throws(() => parseMagpieQuotas({ object: 'list', data: [{ provider: 'p', windows: [] }] }), error => error.kind === 'empty')
+  assert.throws(() => parseMagpieQuotas({ error: { message: 'unavailable' } }), error => error.kind === 'parse')
+  assert.throws(() => parseMagpieQuotas(null), error => error.kind === 'parse')
+})
+
+test('Magpie adapter reads the gateway quota path with optional bearer and refuses redirects', async () => {
+  const payload = {
+    object: 'list',
+    data: [{ provider: 'opencode-go', name: 'OpenCode Go', kind: 'plan', windows: [{ name: '5 hours', used: 2 }] }],
+  }
+  const withKey = scripted([response(payload)])
+  const result = await readMagpieQuotas({
+    baseUrl: 'http://127.0.0.1:3425/v1', apiKey: 'local-gateway-secret', fetchImpl: withKey.fetch, timeoutMs: 1000,
+  })
+  assert.equal(result.magpieAccounts[0].provider, 'opencode-go')
+  assert.equal(result.magpieAccounts[0].windows[0].usedPercent, 2)
+  assert.equal(withKey.calls[0].url, 'http://127.0.0.1:3425/v1/magpie/quotas')
+  assert.equal(withKey.calls[0].init.method, 'GET')
+  assert.equal(withKey.calls[0].init.redirect, 'error')
+  assert.equal(withKey.calls[0].init.headers.authorization, 'Bearer local-gateway-secret')
+
+  const noKey = scripted([response(payload)])
+  await readMagpieQuotas({ baseUrl: 'http://127.0.0.1:3425', fetchImpl: noKey.fetch, timeoutMs: 1000 })
+  assert.equal(noKey.calls[0].url, 'http://127.0.0.1:3425/v1/magpie/quotas')
+  assert.equal(noKey.calls[0].init.headers.authorization, undefined)
+
+  const denied = scripted([response({}, 401)])
+  await assert.rejects(
+    () => readMagpieQuotas({ baseUrl: 'http://127.0.0.1:3425', apiKey: 'bad', fetchImpl: denied.fetch, timeoutMs: 1000 }),
+    error => error.kind === 'auth',
+  )
 })

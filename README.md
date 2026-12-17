@@ -2,7 +2,7 @@
 
 Account balance and plan quota, right beside the model you are using.
 
-Usage Pulse is a community plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It reads the account behind your current model provider and shows one compact, account-level strip above the composer: a wallet balance, coding-plan usage windows with reset countdowns, or an OpenAI organization's month-to-date spend. It does not estimate per-turn costs, keep a ledger, or build a history of your bills.
+Usage Pulse is a community plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It reads the account behind your current model provider and shows one compact, account-level strip above the composer: a wallet balance, coding-plan usage windows with reset countdowns, the upstream quota Magpie has collected for your gateway account, or an OpenAI organization's month-to-date spend. It does not estimate per-turn costs, keep a ledger, or build a history of your bills.
 
 English | [中文](README.zh.md)
 
@@ -10,6 +10,7 @@ English | [中文](README.zh.md)
 
 - **One line above the composer.** Shows the provider, balance or used percentages, SVG progress rings, and reset countdowns. Rings turn amber at the warning threshold and red at the critical threshold.
 - **Works with what DSH already has.** Known provider ids are auto-detected and use DSH's credential store and environment fallback. `deepseek-account` reads the account you signed into in DSH without asking for an API key.
+- **Magpie behind one route.** `magpie`, `magpie-responses` and `magpie-anthropic` are auto-detected. The strip shows the upstream quota or balance that matches the active model's provider prefix (for example `opencode-go/...` shows OpenCode Go), while Settings lists every account Magpie reports. A local Magpie needs no key, and the gateway address follows the provider's DSH `baseURL`.
 - **Per-provider control.** Choose auto-detect, a specific source/mode, or hide a provider. Override a credential name or endpoint when needed.
 - **Keys stay on the host.** The browser receives only sanitized readings and credential *status*; key values never appear in config, RPC state, logs or rendered HTML. Keys can be stored from the settings page through DSH's credential service.
 - **Honest stale state.** If a later refresh fails under the same account identity, the last successful reading stays visible with a stale marker and the failure reason in its tooltip. A different account or token can never reuse the previous account's reading.
@@ -20,6 +21,7 @@ English | [中文](README.zh.md)
 
 | Source | Mode | What is shown | Default credential names |
 |---|---|---|---|
+| Magpie gateway | `magpie:quotas` | Account quota windows and balances reported by Magpie for the active model's upstream provider (all reported accounts in Settings) | none on localhost; DSH's `MAGPIE_GATEWAY_KEY` is forwarded if present. A remote gateway needs its own credential name |
 | DeepSeek | `deepseek:account` | Topped-up plus bonus wallets from the DSH account sign-in, in CNY or USD | none — uses the DSH account |
 | DeepSeek | `deepseek:api` | API-key wallet balance and its topped-up / granted breakdown | `DEEPSEEK_API_KEY` |
 | z.ai / Zhipu GLM | `zai:coding-plan` | 5-hour and 7-day used percentages with reset times | `ZAI_API_KEY`, `GLM_API_KEY`, `ZHIPU_API_KEY` |
@@ -46,10 +48,10 @@ From the GitHub repository (source is already ready to run; no build step):
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-Or install the prebuilt tarball attached to the [v0.1.1 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.1):
+Or install the prebuilt tarball attached to the [v0.2.0 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.2.0):
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.1/dsh-quota-pulse-0.1.1.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.2.0/dsh-quota-pulse-0.2.0.tgz
 ```
 
 For DSH Desktop, open **Plugins → Add plugin** and enter the GitHub address or the release tarball URL, then install/enable it. On this machine the plugin is already installed from its local checkout for testing. (The package name is `dsh-quota-pulse`; an npm publication is optional and is not required for either install route above.)
@@ -119,6 +121,7 @@ The Settings page writes configuration through DSH's `configEditor`, so a reject
 - One reading per provider route; multiple routes that resolve to the same source and credential share a cached reading.
 - Automatic source detection uses the provider id. A provider with an unusual id needs a manual source choice; its DSH provider definition's endpoint is not inspected.
 - `z.ai / GLM` quota, `Kimi Code` quota and `OpenCode Zen Go` quota endpoints are provider-side usage interfaces that can change. A parse error leaves any last successful reading marked stale rather than showing invented numbers.
+- Magpie readings come from the quota/balance cards Magpie has collected at `GET /v1/magpie/quotas`; they are not per-request token or cost statistics. If Magpie has not collected a provider's quota yet, configure or refresh that account in Magpie first. The status line matches the model's upstream prefix and falls back to Magpie's last-served account; the plugin never estimates a missing quota.
 - The settings page needs DSH Web/Desktop. This package was built and registered on DSH `0.3.0-rc.3`; it has not been verified on older or newer DSH releases.
 - Live provider accounts were not called by the automated test suite. Fixture tests do not guarantee a particular vendor account's response shape or current pricing.
 
@@ -126,7 +129,7 @@ The Settings page writes configuration through DSH's `configEditor`, so a reject
 
 ```sh
 npm install
-npm run check       # syntax checks + 51 tests
+npm run check       # syntax checks + 64 tests
 npm pack --dry-run  # inspect the published file set
 ```
 
