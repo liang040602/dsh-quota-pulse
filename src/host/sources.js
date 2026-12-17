@@ -484,8 +484,11 @@ export function createJsonFetcher({ fetchImpl = globalThis.fetch, signal, timeou
     const controller = new AbortController()
     const abortFromParent = () => controller.abort()
     signal?.addEventListener('abort', abortFromParent, { once: true })
+    // Keep the timeout referenced until the request settles. An unref'd timer
+    // lets Node 22 exit while fetch is still pending, so the abort path never
+    // runs and the caller's awaited timeout becomes an unfinished test promise.
+    // The finally block always clears it, so a settled request holds no handle.
     const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs))
-    timer.unref?.()
     try {
       let response
       try {

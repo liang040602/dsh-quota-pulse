@@ -46,10 +46,10 @@ From the GitHub repository (source is already ready to run; no build step):
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-Or install the prebuilt tarball attached to the [v0.1.0 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.0):
+Or install the prebuilt tarball attached to the [v0.1.1 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.1):
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.0/dsh-quota-pulse-0.1.0.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.1/dsh-quota-pulse-0.1.1.tgz
 ```
 
 For DSH Desktop, open **Plugins → Add plugin** and enter the GitHub address or the release tarball URL, then install/enable it. On this machine the plugin is already installed from its local checkout for testing. (The package name is `dsh-quota-pulse`; an npm publication is optional and is not required for either install route above.)
@@ -126,7 +126,7 @@ The Settings page writes configuration through DSH's `configEditor`, so a reject
 
 ```sh
 npm install
-npm run check       # syntax checks + 50 tests
+npm run check       # syntax checks + 51 tests
 npm pack --dry-run  # inspect the published file set
 ```
 

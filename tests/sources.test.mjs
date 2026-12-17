@@ -312,3 +312,26 @@ test('transport classifies auth, HTTP, invalid JSON, and timeout failures', asyn
   })
   await assert.rejects(() => hanging({ url: 'https://example.test', headers: {} }), error => error.kind === 'network' && /timed out/.test(error.message))
 })
+
+test('a pending request timeout is referenced until fetch settles, then released', async () => {
+  const countTimeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length
+  const baseline = countTimeouts()
+  let abortSeen = false
+  let settled = false
+  const hanging = createJsonFetcher({
+    fetchImpl: (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        abortSeen = true
+        reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+      })
+    }),
+    timeoutMs: 35,
+  })
+  const pending = hanging({ url: 'https://example.test', headers: {} }).finally(() => { settled = true })
+  assert.equal(countTimeouts(), baseline + 1, 'the pending timeout must keep the event loop alive')
+  await assert.rejects(() => pending, error => error.kind === 'network' && /timed out/.test(error.message))
+  assert.equal(settled, true)
+  assert.equal(abortSeen, true)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(countTimeouts(), baseline, 'the timeout handle must be cleared after the request settles')
+})

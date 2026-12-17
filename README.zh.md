@@ -46,10 +46,10 @@
 dsh plugin --profile web add github:liang040602/dsh-quota-pulse
 ```
 
-也可以安装 [v0.1.0 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.0) 中附带的预构建压缩包：
+也可以安装 [v0.1.1 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.1.1) 中附带的预构建压缩包：
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.0/dsh-quota-pulse-0.1.0.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.1.1/dsh-quota-pulse-0.1.1.tgz
 ```
 
 DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Release 压缩包地址，然后安装并启用。本机已从本地工作目录安装本插件用于测试。（包名是 `dsh-quota-pulse`；发布 npm 包是可选的，不是上述两种安装方式的必要条件。）
@@ -126,7 +126,7 @@ DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Rel
 
 ```sh
 npm install
-npm run check       # 语法检查 + 50 项测试
+npm run check       # 语法检查 + 51 项测试
 npm pack --dry-run  # 检查实际发布文件
 ```
 

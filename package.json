@@ -1,6 +1,6 @@
 {
   "name": "dsh-quota-pulse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shows the current model provider's account balance or coding-plan quota above the DSH composer.",
   "type": "module",
   "license": "MIT",

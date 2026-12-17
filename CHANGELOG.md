@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+- Keep the HTTP timeout timer referenced until the request settles, fixing the
+  Node 22 CI failure where an awaited timeout could be cancelled because the
+  event loop had already drained. The timer is still cleared in `finally`.
+- Regression test asserts a pending timeout is referenced and released after
+  settlement.
+- Update the CI actions to `actions/checkout@v7` and `actions/setup-node@v7`.
+- Install documentation now points at the 0.1.1 tarball; no feature or
+  configuration changes from 0.1.0.
+
 ## 0.1.0
 
 - Initial release for DSH `0.3.0-rc.3`.
