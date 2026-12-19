@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Rename the plugin, npm package and GitHub repository to
+  `dsh-usage-query` (display name **Usage Query / 用量查询**).
+- Rename the bundle/config row to `usage-query`, the API prefix to
+  `/usage-query`, and the same-origin mutation header to `X-Usage-Query`.
+- The renamed package keeps the Magpie gateway quota support added in 0.2.0.
+  To upgrade, remove the old bundle and install `dsh-usage-query`; hand-edited
+  config overrides belong under the new `usage-query` row. Stored DSH
+  credentials keep their names.
+
 ## 0.2.0
 
 - Add Magpie gateway support (`magpie:quotas`). `magpie`, `magpie-responses`

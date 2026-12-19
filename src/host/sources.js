@@ -1,5 +1,5 @@
 /**
- * Provider adapters for Usage Pulse.
+ * Provider adapters for Usage Query.
  *
  * Each adapter returns the account's current balance, quota windows or current
  * month-to-date organization spend. Nothing here prices individual turns or

@@ -1,6 +1,6 @@
-# Bundle mount row for dsh-quota-pulse. The row id is the settings-api key and
+# Bundle mount row for dsh-usage-query. The row id is the settings-api key and
 # the suffix of the plugin-manager configuration slot key.
 - insert:
-    - id: quota-pulse
-      name: dsh-quota-pulse
+    - id: usage-query
+      name: dsh-usage-query
       config: {}

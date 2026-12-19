@@ -1,11 +1,11 @@
-/** Cordis host plugin for dsh-quota-pulse. */
+/** Cordis host plugin for dsh-usage-query. */
 
 import z from '@deepseek-ai/schemastery'
 
 import { API_PREFIX, PACKAGE_NAME } from './config.js'
 import { createQuotaPulse, createRequestHandler } from './service.js'
 
-export const name = 'quota-pulse'
+export const name = 'usage-query'
 export const inject = ['webServer']
 
 /**

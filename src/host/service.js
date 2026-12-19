@@ -112,7 +112,7 @@ function clientMetadata() {
 }
 
 /**
- * Create a Usage Pulse service. Exported for unit tests; `ctx` is the Cordis
+ * Create a Usage Query service. Exported for unit tests; `ctx` is the Cordis
  * plugin context (services are looked up lazily through `ctx.get`).
  */
 export function createQuotaPulse(ctx, options = {}) {
@@ -433,7 +433,7 @@ export function createQuotaPulse(ctx, options = {}) {
         }
         return {
           ...base, status: 'error', reading: null, credential: publicCredential(credential),
-          error: configError('credential_missing', `No credential is configured for ${credential.ref}. Add it in DSH credentials or in Usage Pulse settings.`),
+          error: configError('credential_missing', `No credential is configured for ${credential.ref}. Add it in DSH credentials or in Usage Query settings.`),
           attemptedAt: null,
         }
       }
@@ -462,7 +462,7 @@ export function createQuotaPulse(ctx, options = {}) {
     if (!Array.isArray(resolved.credentialRefs) || resolved.credentialRefs.length === 0) {
       const detail = resolved.target === 'openai:admin'
         ? 'OpenAI organization spend requires a dedicated Admin credential name.'
-        : 'A custom endpoint needs its own credential name; save one in Usage Pulse settings.'
+        : 'A custom endpoint needs its own credential name; save one in Usage Query settings.'
       return {
         ...base,
         status: 'error',
@@ -481,7 +481,7 @@ export function createQuotaPulse(ctx, options = {}) {
         status: 'error',
         reading: null,
         credential: shownCredential,
-        error: configError('credential_missing', `No credential is configured for ${shownCredential.ref}. Add it in DSH credentials or in Usage Pulse settings.`),
+        error: configError('credential_missing', `No credential is configured for ${shownCredential.ref}. Add it in DSH credentials or in Usage Query settings.`),
         attemptedAt: null,
       }
     }
@@ -529,7 +529,7 @@ export function createQuotaPulse(ctx, options = {}) {
     const editor = getService('configEditor')
     const entry = ctx.fiber?.entry
     if (typeof editor?.edit !== 'function' || entry === undefined) {
-      throw new QuotaError(503, 'config_unavailable', 'DSH configuration editing is unavailable in this profile. Edit the quota-pulse row in cordis.patch.yml instead.')
+      throw new QuotaError(503, 'config_unavailable', 'DSH configuration editing is unavailable in this profile. Edit the usage-query row in cordis.patch.yml instead.')
     }
     try {
       await editor.edit(entry, current => ({
@@ -594,7 +594,7 @@ export function createQuotaPulse(ctx, options = {}) {
 
 /** CSRF guard: a same-origin browser POST with a non-simple custom header. */
 export function isSameOriginMutation(req) {
-  if (req.headers['x-quota-pulse'] !== '1') return false
+  if (req.headers['x-usage-query'] !== '1') return false
   const origin = req.headers.origin
   const host = req.headers.host
   if (typeof origin !== 'string' || typeof host !== 'string' || host === '') return false
@@ -664,7 +664,7 @@ export function createRequestHandler(service) {
         '/api/credentials/clear',
       ])
       if (!known.has(apiPath)) {
-        return sendJson(res, 404, { error: { code: 'not_found', message: 'Unknown Usage Pulse endpoint.' } })
+        return sendJson(res, 404, { error: { code: 'not_found', message: 'Unknown Usage Query endpoint.' } })
       }
       if (method !== 'POST') return sendMethodNotAllowed(res, 'POST')
       if (!isSameOriginMutation(req)) {
@@ -704,8 +704,8 @@ export function createRequestHandler(service) {
       if (error instanceof QuotaError) {
         return sendJson(res, error.statusCode, { error: { code: error.code, message: error.message } })
       }
-      console.warn('[dsh-quota-pulse] request failed:', error instanceof Error ? error.message : 'unknown error')
-      return sendJson(res, 500, { error: { code: 'internal_error', message: 'Usage Pulse could not complete the request.' } })
+      console.warn('[dsh-usage-query] request failed:', error instanceof Error ? error.message : 'unknown error')
+      return sendJson(res, 500, { error: { code: 'internal_error', message: 'Usage Query could not complete the request.' } })
     }
   }
 }

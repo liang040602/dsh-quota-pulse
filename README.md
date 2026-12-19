@@ -1,8 +1,8 @@
-# Usage Pulse
+# Usage Query
 
 Account balance and plan quota, right beside the model you are using.
 
-Usage Pulse is a community plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It reads the account behind your current model provider and shows one compact, account-level strip above the composer: a wallet balance, coding-plan usage windows with reset countdowns, the upstream quota Magpie has collected for your gateway account, or an OpenAI organization's month-to-date spend. It does not estimate per-turn costs, keep a ledger, or build a history of your bills.
+Usage Query is a community plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It reads the account behind your current model provider and shows one compact, account-level strip above the composer: a wallet balance, coding-plan usage windows with reset countdowns, the upstream quota Magpie has collected for your gateway account, or an OpenAI organization's month-to-date spend. It does not estimate per-turn costs, keep a ledger, or build a history of your bills.
 
 English | [中文](README.zh.md)
 
@@ -45,23 +45,25 @@ See [docs/architecture.md](docs/architecture.md) for the code map and API surfac
 From the GitHub repository (source is already ready to run; no build step):
 
 ```sh
-dsh plugin --profile web add github:liang040602/dsh-quota-pulse
+dsh plugin --profile web add github:liang040602/dsh-usage-query
 ```
 
-Or install the prebuilt tarball attached to the [v0.2.0 release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.2.0):
+Or install the prebuilt tarball attached to the [v0.3.0 release](https://github.com/liang040602/dsh-usage-query/releases/tag/v0.3.0):
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.2.0/dsh-quota-pulse-0.2.0.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-usage-query/releases/download/v0.3.0/dsh-usage-query-0.3.0.tgz
 ```
 
-For DSH Desktop, open **Plugins → Add plugin** and enter the GitHub address or the release tarball URL, then install/enable it. On this machine the plugin is already installed from its local checkout for testing. (The package name is `dsh-quota-pulse`; an npm publication is optional and is not required for either install route above.)
+For DSH Desktop, open **Plugins → Add plugin** and enter the GitHub address or the release tarball URL, then install/enable it. On this machine the plugin is already installed from its local checkout for testing. (The package name is `dsh-usage-query`; an npm publication is optional and is not required for either install route above.)
+
+**Upgrading from the earlier package name:** remove the old `dsh-quota-pulse` bundle before installing `dsh-usage-query`. Version 0.3.0 renames the bundle row to `usage-query`; port any hand-edited config overrides to the new row. Credentials stored in DSH remain available by name.
 
 If DSH asks to restart after installation, restart it; other bundles often reload live.
 
 ## Quick start
 
-1. Open **Settings → Usage Pulse**. (The same page is also reachable from the plugin's row on the **Plugins** page.)
-2. Providers that DSH already lists appear as cards. **Auto-detect** normally needs no work: if DSH can resolve the provider's key, Usage Pulse reads it. `deepseek-account` uses the signed-in DSH account instead.
+1. Open **Settings → Usage Query**. (The same page is also reachable from the plugin's row on the **Plugins** page.)
+2. Providers that DSH already lists appear as cards. **Auto-detect** normally needs no work: if DSH can resolve the provider's key, Usage Query reads it. `deepseek-account` uses the signed-in DSH account instead.
 3. To store a key for a provider, expand **Advanced**, check that the credential name is the one you want (or enter a dedicated one), click **Save settings**, then paste the key and click **Save key**. A key is never shown again after saving.
 4. Choose the refresh interval and warning/critical thresholds under **Display & refresh**, then **Save settings**. **Reset changes** restores the saved config.
 5. Hover or focus the strip above the composer for its source, mode, update time, reset times, wallet breakdown and any stale/error detail.
@@ -79,7 +81,7 @@ A provider can point at a custom HTTPS base URL (HTTP is allowed only on loopbac
 Normal use needs no manual YAML. For a reproducible profile, configure the row inserted by the bundle:
 
 ```yaml
-- id: quota-pulse
+- id: usage-query
   config:
     providers:
       deepseek-account:
@@ -111,7 +113,7 @@ The Settings page writes configuration through DSH's `configEditor`, so a reject
 - No telemetry, analytics, ads or remote code. The only outbound requests are the provider usage requests listed in the table above, sent from the DSH host process.
 - Secret values remain in host memory only long enough to call the provider. They are not written to config, sent to the browser, included in error messages, or used in cache keys (cache keys contain a one-way digest).
 - Credential names and key actions apply only to saved settings. The UI warns when a draft differs from what is active.
-- Reading endpoints are authenticated by DSH (`auth: required`). The settings API rejects requests without DSH's session; mutations additionally require same-origin `Origin`, JSON content type and the `X-Quota-Pulse: 1` header.
+- Reading endpoints are authenticated by DSH (`auth: required`). The settings API rejects requests without DSH's session; mutations additionally require same-origin `Origin`, JSON content type and the `X-Usage-Query: 1` header.
 - Stored API keys can be removed from the plugin, but environment variables and DSH-managed sign-ins must be changed in their own source. Removing a stored key may reveal an environment fallback again.
 - API and parsing behavior was verified with fixtures; always confirm your provider's current billing terms and permissions before using an Admin key.
 
@@ -149,6 +151,6 @@ tests/                   config, adapter, service, client tests
 
 ## Credits and license
 
-Usage Pulse was independently designed and implemented for DSH `0.3.0-rc.3`. It was inspired by the scope of [takboo/dsh-usage-state](https://github.com/takboo/dsh-usage-state) (MIT): showing the current provider's balance or plan quota above the composer. It is a separate project, not a fork, and is not affiliated with or endorsed by that project. Provider names and endpoints belong to their respective owners.
+Usage Query was independently designed and implemented for DSH `0.3.0-rc.3`. It was inspired by the scope of [takboo/dsh-usage-state](https://github.com/takboo/dsh-usage-state) (MIT): showing the current provider's balance or plan quota above the composer. It is a separate project, not a fork, and is not affiliated with or endorsed by that project. Provider names and endpoints belong to their respective owners.
 
 [MIT](LICENSE)

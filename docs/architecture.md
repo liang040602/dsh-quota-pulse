@@ -1,6 +1,6 @@
-# Usage Pulse architecture
+# Usage Query architecture
 
-Usage Pulse is split into a small Cordis host plugin and one browser module. It
+Usage Query is split into a small Cordis host plugin and one browser module. It
 has no build step, no runtime framework dependency in the browser, and no
 database.
 
@@ -23,7 +23,7 @@ database.
 - `src/host/service.js` owns credential selection, the in-memory reading cache,
   stale fallback, account identity checks for DeepSeek account mode, and the
   authenticated HTTP API.
-- `src/host/index.js` registers one prefix route (`/quota-pulse`) on DSH's
+- `src/host/index.js` registers one prefix route (`/usage-query`) on DSH's
   `webServer`, requires DSH authentication, updates its live config through
   `configEditor`, and disposes its route, cache and in-flight signal with the
   plugin.
@@ -38,18 +38,18 @@ identity and cannot resurrect the previous account's reading.
 
 `client.js` registers three slots:
 
-- `conversation.input.dock` (`id: quota-pulse`, order 160): a compact account
+- `conversation.input.dock` (`id: usage-query`, order 160): a compact account
   strip above the composer. It selects the provider from the session's
   `modelSelection` projection and renders a cached reading. For Magpie, the
   model id's upstream prefix selects the matching quota account; otherwise the
   last-served account is used.
-- `settings.section` (`id: quota-pulse`, order 45): the settings page under
-  **Settings → Usage Pulse**.
-- `plugins.row.config` (`key: dsh-quota-pulse#quota-pulse`): the same settings
+- `settings.section` (`id: usage-query`, order 45): the settings page under
+  **Settings → Usage Query**.
+- `plugins.row.config` (`key: dsh-usage-query#usage-query`): the same settings
   page and a one-line summary on the plugin's row in Plugins.
 
-The browser uses only `fetch` against same-origin `/quota-pulse/api/*`. Mutation
-requests carry `X-Quota-Pulse: 1` and JSON content type; the host requires that
+The browser uses only `fetch` against same-origin `/usage-query/api/*`. Mutation
+requests carry `X-Usage-Query: 1` and JSON content type; the host requires that
 custom header, a matching `Origin` host, and DSH's authenticated web session.
 The API never returns a credential value or account token.
 
@@ -57,11 +57,11 @@ The API never returns a credential value or account token.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/quota-pulse/api/state` | Sanitized config, provider statuses and cached/refreshed readings. `?force=1` bypasses freshness. |
-| `POST` | `/quota-pulse/api/refresh` | Force a refresh of all resolved providers. |
-| `POST` | `/quota-pulse/api/config` | Validate and save the plugin config through `configEditor`. |
-| `POST` | `/quota-pulse/api/credentials` | Store one non-empty value in DSH credentials. |
-| `POST` | `/quota-pulse/api/credentials/clear` | Remove a stored value from DSH credentials (environment fallback may remain). |
+| `GET` | `/usage-query/api/state` | Sanitized config, provider statuses and cached/refreshed readings. `?force=1` bypasses freshness. |
+| `POST` | `/usage-query/api/refresh` | Force a refresh of all resolved providers. |
+| `POST` | `/usage-query/api/config` | Validate and save the plugin config through `configEditor`. |
+| `POST` | `/usage-query/api/credentials` | Store one non-empty value in DSH credentials. |
+| `POST` | `/usage-query/api/credentials/clear` | Remove a stored value from DSH credentials (environment fallback may remain). |
 
 ## Verification
 

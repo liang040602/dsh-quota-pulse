@@ -8,7 +8,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8')
 const exists = relative => fs.existsSync(path.join(root, relative))
 const manifest = JSON.parse(read('package.json'))
 
-assert.equal(manifest.name, 'dsh-quota-pulse')
+assert.equal(manifest.name, 'dsh-usage-query')
 assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
 assert.equal(manifest.type, 'module')
 assert.ok(manifest.dsh?.bundle?.patch, 'dsh.bundle.patch is required')
@@ -36,7 +36,7 @@ for (const locale of ['en', 'zh']) {
 }
 
 assert.ok(typeof manifest.repository?.url === 'string', 'repository.url is required for the marketplace / npm link')
-assert.match(manifest.repository.url, /^git\+https:\/\/github\.com\/[A-Za-z0-9_.-]+\/dsh-quota-pulse\.git$/)
+assert.match(manifest.repository.url, /^git\+https:\/\/github\.com\/[A-Za-z0-9_.-]+\/dsh-usage-query\.git$/)
 assert.equal(manifest.homepage, manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, '#readme'))
 assert.equal(manifest.bugs.url, manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, '/issues'))
 

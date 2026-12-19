@@ -54,12 +54,12 @@ function mountClient(fetchImpl) {
     },
     locale: {
       register(namespace, dicts) {
-        assert.equal(namespace, 'quota-pulse')
+        assert.equal(namespace, 'usage-query')
         dictionaries = dicts
         return () => {}
       },
       bind(namespace) {
-        assert.equal(namespace, 'quota-pulse')
+        assert.equal(namespace, 'usage-query')
         return translate
       },
     },
@@ -96,7 +96,7 @@ function mountClient(fetchImpl) {
 
 test('module id matches the package and runtime imports stay limited to React', () => {
   const mounted = mountClient()
-  assert.equal(mounted.definition.id, 'dsh-quota-pulse')
+  assert.equal(mounted.definition.id, 'dsh-usage-query')
   assert.deepEqual([...mounted.plugin.inject], ['slots', 'locale'])
   mounted.dispose()
 })
@@ -112,10 +112,10 @@ test('English and Chinese dictionaries carry the same non-empty keys', () => {
     assert.equal(typeof zh[key], 'string', `zh.${key}`)
     assert.ok(zh[key].length > 0, `zh.${key} must not be empty`)
   }
-  assert.equal(en.brand, 'Usage Pulse')
-  assert.equal(zh.brand, '用量脉搏')
-  assert.equal(en.sectionLabel, 'Usage Pulse')
-  assert.equal(zh.sectionLabel, '用量脉搏')
+  assert.equal(en.brand, 'Usage Query')
+  assert.equal(zh.brand, '用量查询')
+  assert.equal(en.sectionLabel, 'Usage Query')
+  assert.equal(zh.sectionLabel, '用量查询')
   mounted.dispose()
 })
 
@@ -123,19 +123,19 @@ test('apply registers the composer strip, settings section, and plugin-row confi
   const mounted = mountClient()
   const byName = Object.fromEntries(mounted.registrations.map(entry => [entry.options.name, entry]))
   assert.deepEqual(Object.keys(byName).sort(), ['conversation.input.dock', 'plugins.row.config', 'settings.section'])
-  assert.equal(byName['conversation.input.dock'].options.id, 'quota-pulse')
-  assert.equal(byName['conversation.input.dock'].options.locale, 'quota-pulse')
-  assert.equal(byName['settings.section'].options.id, 'quota-pulse')
-  assert.equal(byName['settings.section'].options.label(), 'Usage Pulse')
+  assert.equal(byName['conversation.input.dock'].options.id, 'usage-query')
+  assert.equal(byName['conversation.input.dock'].options.locale, 'usage-query')
+  assert.equal(byName['settings.section'].options.id, 'usage-query')
+  assert.equal(byName['settings.section'].options.label(), 'Usage Query')
   mounted.setLocale('zh')
-  assert.equal(byName['settings.section'].options.label(), '用量脉搏')
-  assert.equal(byName['plugins.row.config'].options.key, 'dsh-quota-pulse#quota-pulse')
+  assert.equal(byName['settings.section'].options.label(), '用量查询')
+  assert.equal(byName['plugins.row.config'].options.key, 'dsh-usage-query#usage-query')
   mounted.setLocale('en')
   const summary = byName['plugins.row.config'].component({ view: 'summary', t: mounted.translate })
   assert.equal(typeof summary, 'string')
   assert.match(summary, /account balance or plan quota/)
-  assert.ok(mounted.effects.some(effect => effect.label === 'dsh-quota-pulse: dictionaries'))
-  assert.ok(mounted.effects.some(effect => effect.label === 'dsh-quota-pulse: polling and lifecycle'))
+  assert.ok(mounted.effects.some(effect => effect.label === 'dsh-usage-query: dictionaries'))
+  assert.ok(mounted.effects.some(effect => effect.label === 'dsh-usage-query: polling and lifecycle'))
   assert.ok(mounted.intervals.some(interval => interval.ms === 30_000))
   mounted.dispose()
 })
@@ -177,7 +177,7 @@ test('composer strip renders an API balance for the selected provider', () => {
     }],
   })
   const html = renderStatus(mounted, data, { next: { provider: 'deepseek-official', model: 'deepseek-chat' }, lastUsed: null })
-  assert.match(html, /data-quota-pulse="status"/)
+  assert.match(html, /data-usage-query="status"/)
   assert.match(html, /data-provider="deepseek-official"/)
   assert.match(html, /data-stale="false"/)
   assert.match(html, /DeepSeek/)

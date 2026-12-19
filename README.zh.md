@@ -1,8 +1,8 @@
-# 用量脉搏（Usage Pulse）
+# 用量查询（Usage Query）
 
 在当前模型旁边，看见账户余额与套餐额度。
 
-用量脉搏是一个面向 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的社区插件。它会读取当前模型供应商背后的账户，并在输入框上方用一条紧凑的状态栏显示账户级读数：钱包余额、带重置倒计时的编程套餐窗口、Magpie 已为你的网关账号采集的上游配额，或 OpenAI 组织的本月消费。它不做单回合成本估算，不记账，也不保存历史账单。
+用量查询是一个面向 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的社区插件。它会读取当前模型供应商背后的账户，并在输入框上方用一条紧凑的状态栏显示账户级读数：钱包余额、带重置倒计时的编程套餐窗口、Magpie 已为你的网关账号采集的上游配额，或 OpenAI 组织的本月消费。它不做单回合成本估算，不记账，也不保存历史账单。
 
 [English](README.md) | **中文**
 
@@ -45,23 +45,25 @@
 从 GitHub 仓库安装（源码无需构建）：
 
 ```sh
-dsh plugin --profile web add github:liang040602/dsh-quota-pulse
+dsh plugin --profile web add github:liang040602/dsh-usage-query
 ```
 
-也可以安装 [v0.2.0 Release](https://github.com/liang040602/dsh-quota-pulse/releases/tag/v0.2.0) 中附带的预构建压缩包：
+也可以安装 [v0.3.0 Release](https://github.com/liang040602/dsh-usage-query/releases/tag/v0.3.0) 中附带的预构建压缩包：
 
 ```sh
-dsh plugin --profile web add https://github.com/liang040602/dsh-quota-pulse/releases/download/v0.2.0/dsh-quota-pulse-0.2.0.tgz
+dsh plugin --profile web add https://github.com/liang040602/dsh-usage-query/releases/download/v0.3.0/dsh-usage-query-0.3.0.tgz
 ```
 
-DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Release 压缩包地址，然后安装并启用。本机已从本地工作目录安装本插件用于测试。（包名是 `dsh-quota-pulse`；发布 npm 包是可选的，不是上述两种安装方式的必要条件。）
+DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Release 压缩包地址，然后安装并启用。本机已从本地工作目录安装本插件用于测试。（包名是 `dsh-usage-query`；发布 npm 包是可选的，不是上述两种安装方式的必要条件。）
+
+**从旧包名升级：** 请先移除旧的 `dsh-quota-pulse` bundle，再安装 `dsh-usage-query`。0.3.0 将配置行 ID 改为 `usage-query`，手动编辑过的旧配置覆盖项需要迁移到新行；保存在 DSH 中的凭据仍可按名称使用。
 
 安装后若 DSH 提示需要重启，请重启；其他情况下通常会热重载生效。
 
 ## 快速开始
 
-1. 打开 **设置 → 用量脉搏**（也可从 **插件** 页面中本插件的行进入同一设置页）。
-2. DSH 已列出的模型供应商会显示为卡片。**自动识别** 通常无需配置：如果 DSH 能解析到该供应商的密钥，用量脉搏就会读取。`deepseek-account` 使用已登录的 DSH 账号。
+1. 打开 **设置 → 用量查询**（也可从 **插件** 页面中本插件的行进入同一设置页）。
+2. DSH 已列出的模型供应商会显示为卡片。**自动识别** 通常无需配置：如果 DSH 能解析到该供应商的密钥，用量查询就会读取。`deepseek-account` 使用已登录的 DSH 账号。
 3. 如需为供应商保存密钥，展开 **高级**，确认或填写凭据名称，先点 **保存设置**，再粘贴密钥并点 **保存密钥**。保存后不会再显示密钥。
 4. 在 **显示与刷新** 中选择刷新间隔和预警／严重阈值，再点 **保存设置**。**重置修改** 会恢复到已保存配置。
 5. 将鼠标悬停在输入框上方的状态栏，或聚焦它，可查看来源、模式、更新时间、重置时刻、钱包构成及过期／错误详情。
@@ -79,7 +81,7 @@ DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Rel
 日常使用无需手写 YAML。若需要可复现的配置，可编辑本插件包补丁插入的行：
 
 ```yaml
-- id: quota-pulse
+- id: usage-query
   config:
     providers:
       deepseek-account:
@@ -111,7 +113,7 @@ DSH Desktop 用户在 **插件 → 添加插件** 中填写 GitHub 地址或 Rel
 - 无遥测、统计、广告或远程代码。对外请求只有上表中的供应商用量接口，均由 DSH 宿主进程发出。
 - 密钥值只在宿主内存中用于构造发往供应商的请求；不会写入配置、发回浏览器、进入错误消息，也不会明文出现在缓存键中（缓存键只包含单向摘要）。
 - 凭据名称和密钥操作针对**已保存**的设置；草稿与生效配置不同时，界面会提示。
-- 读取接口由 DSH 鉴权（`auth: required`）。设置 API 拒绝没有 DSH 会话的请求；所有修改操作还要求同源 `Origin`、JSON 内容类型和 `X-Quota-Pulse: 1` 请求头。
+- 读取接口由 DSH 鉴权（`auth: required`）。设置 API 拒绝没有 DSH 会话的请求；所有修改操作还要求同源 `Origin`、JSON 内容类型和 `X-Usage-Query: 1` 请求头。
 - 可在插件中移除已保存的 API Key，但环境变量和 DSH 管理的登录需要在各自来源中更改。移除已保存密钥后，环境变量回退可能重新生效。
 - API 与解析行为已通过夹具测试验证；使用 Admin Key 前，请自行确认供应商当前的计费条款和权限范围。
 
@@ -149,6 +151,6 @@ tests/                   配置、适配器、服务与客户端测试
 
 ## 致谢与许可
 
-用量脉搏是面向 DSH `0.3.0-rc.3` 独立设计并实现的插件。功能范围受 [takboo/dsh-usage-state](https://github.com/takboo/dsh-usage-state)（MIT）启发：在输入框上方显示当前供应商的余额或套餐额度。本项目是独立项目，不是该仓库的分叉，与该仓库作者无隶属关系，也未获其背书。各供应商名称与接口归各自所有者。
+用量查询是面向 DSH `0.3.0-rc.3` 独立设计并实现的插件。功能范围受 [takboo/dsh-usage-state](https://github.com/takboo/dsh-usage-state)（MIT）启发：在输入框上方显示当前供应商的余额或套餐额度。本项目是独立项目，不是该仓库的分叉，与该仓库作者无隶属关系，也未获其背书。各供应商名称与接口归各自所有者。
 
 [MIT](LICENSE)

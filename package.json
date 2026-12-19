@@ -1,17 +1,17 @@
 {
-  "name": "dsh-quota-pulse",
-  "version": "0.2.0",
+  "name": "dsh-usage-query",
+  "version": "0.3.0",
   "description": "Shows the current model provider's account balance, coding-plan quota or Magpie gateway quota above the DSH composer.",
   "type": "module",
   "license": "MIT",
   "author": "liang040602",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/liang040602/dsh-quota-pulse.git"
+    "url": "git+https://github.com/liang040602/dsh-usage-query.git"
   },
-  "homepage": "https://github.com/liang040602/dsh-quota-pulse#readme",
+  "homepage": "https://github.com/liang040602/dsh-usage-query#readme",
   "bugs": {
-    "url": "https://github.com/liang040602/dsh-quota-pulse/issues"
+    "url": "https://github.com/liang040602/dsh-usage-query/issues"
   },
   "engines": {
     "node": ">=20",

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Usage Pulse",
+    "title": "Usage Query",
     "description": "Shows the current model provider's account balance or plan quota above the composer. Supports DeepSeek API and DSH account balances, z.ai / GLM and Kimi coding plans, Kimi / Moonshot API balances, OpenCode Zen Go quotas, Magpie gateway upstream quotas and balances, and OpenAI organization monthly spend with an Admin key. Choose the usage source for each provider and manage keys through DSH credentials."
   }
 }

@@ -136,7 +136,7 @@ function createHarness(options = {}) {
         if (at >= 0) list.splice(at, 1)
       }
     },
-    fiber: { entry: { options: { id: 'quota-pulse' } } },
+    fiber: { entry: { options: { id: 'usage-query' } } },
   }
   const configRef = { get: () => configValue }
   const service = createQuotaPulse(ctx, {
@@ -162,7 +162,7 @@ function createHarness(options = {}) {
   }
 }
 
-function createMockRequest({ method = 'GET', path = '/quota-pulse/api/state', headers = {}, body } = {}) {
+function createMockRequest({ method = 'GET', path = '/usage-query/api/state', headers = {}, body } = {}) {
   const chunks = body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]
   const req = Readable.from(chunks)
   req.method = method
@@ -175,7 +175,7 @@ function postHeaders(extra = {}) {
   return {
     host: '127.0.0.1:55147',
     origin,
-    'x-quota-pulse': '1',
+    'x-usage-query': '1',
     'content-type': 'application/json',
     ...extra,
   }
@@ -458,11 +458,11 @@ test('state exposes hidden, unsupported, and unconfigured providers without maki
 
 test('same-origin mutation guard requires the custom header and a matching Origin host', () => {
   assert.equal(isSameOriginMutation({ headers: postHeaders() }), true)
-  assert.equal(isSameOriginMutation({ headers: postHeaders({ 'x-quota-pulse': undefined }) }), false)
+  assert.equal(isSameOriginMutation({ headers: postHeaders({ 'x-usage-query': undefined }) }), false)
   assert.equal(isSameOriginMutation({ headers: postHeaders({ origin: 'https://evil.example' }) }), false)
   assert.equal(isSameOriginMutation({ headers: postHeaders({ origin: 'null' }) }), false)
   assert.equal(isSameOriginMutation({ headers: postHeaders({ host: undefined }) }), false)
-  assert.equal(isSameOriginMutation({ headers: { origin, 'x-quota-pulse': '1' } }), false)
+  assert.equal(isSameOriginMutation({ headers: { origin, 'x-usage-query': '1' } }), false)
 })
 
 test('HTTP API saves configuration through configEditor and rejects cross-origin or invalid writes', async () => {
@@ -477,7 +477,7 @@ test('HTTP API saves configuration through configEditor and rejects cross-origin
 
   const forbidden = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/config',
+    method: 'POST', path: '/usage-query/api/config',
     headers: { host: '127.0.0.1:55147', origin, 'content-type': 'application/json' },
     body: { config: {} },
   }), forbidden.res)
@@ -486,7 +486,7 @@ test('HTTP API saves configuration through configEditor and rejects cross-origin
 
   const invalid = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/config',
+    method: 'POST', path: '/usage-query/api/config',
     headers: postHeaders(),
     body: { config: { providers: {}, refreshSeconds: 1, warnPercent: 80, criticalPercent: 95, showRings: true, showProviderLabel: true } },
   }), invalid.res)
@@ -503,7 +503,7 @@ test('HTTP API saves configuration through configEditor and rejects cross-origin
   }
   const saved = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/config',
+    method: 'POST', path: '/usage-query/api/config',
     headers: postHeaders(), body: { config: nextConfig },
   }), saved.res)
   assert.equal(saved.statusCode, 200)
@@ -520,7 +520,7 @@ test('HTTP API stores and clears credentials without echoing them, and enforces 
 
   const saved = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/credentials',
+    method: 'POST', path: '/usage-query/api/credentials',
     headers: postHeaders(), body: { ref: 'DEEPSEEK_API_KEY', value: 'sk-route-only-secret' },
   }), saved.res)
   assert.equal(saved.statusCode, 200)
@@ -530,7 +530,7 @@ test('HTTP API stores and clears credentials without echoing them, and enforces 
 
   const cleared = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/credentials/clear',
+    method: 'POST', path: '/usage-query/api/credentials/clear',
     headers: postHeaders(), body: { ref: 'DEEPSEEK_API_KEY' },
   }), cleared.res)
   assert.equal(cleared.statusCode, 200)
@@ -539,31 +539,31 @@ test('HTTP API stores and clears credentials without echoing them, and enforces 
 
   const badRef = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/credentials',
+    method: 'POST', path: '/usage-query/api/credentials',
     headers: postHeaders(), body: { ref: 'not-valid-name', value: 'x' },
   }), badRef.res)
   assert.equal(badRef.statusCode, 400)
 
   const wrongType = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/refresh',
+    method: 'POST', path: '/usage-query/api/refresh',
     headers: postHeaders({ 'content-type': 'text/plain' }), body: '{}',
   }), wrongType.res)
   assert.equal(wrongType.statusCode, 415)
 
   const badJson = createMockResponse()
   await handler(createMockRequest({
-    method: 'POST', path: '/quota-pulse/api/refresh',
+    method: 'POST', path: '/usage-query/api/refresh',
     headers: postHeaders(), body: '{not-json',
   }), badJson.res)
   assert.equal(badJson.statusCode, 400)
 
   const notFound = createMockResponse()
-  await handler(createMockRequest({ path: '/quota-pulse/api/nope' }), notFound.res)
+  await handler(createMockRequest({ path: '/usage-query/api/nope' }), notFound.res)
   assert.equal(notFound.statusCode, 404)
 
   const wrongMethod = createMockResponse()
-  await handler(createMockRequest({ method: 'DELETE', path: '/quota-pulse/api/config', headers: postHeaders() }), wrongMethod.res)
+  await handler(createMockRequest({ method: 'DELETE', path: '/usage-query/api/config', headers: postHeaders() }), wrongMethod.res)
   assert.equal(wrongMethod.statusCode, 405)
   assert.equal(wrongMethod.headers.allow, 'POST')
 })

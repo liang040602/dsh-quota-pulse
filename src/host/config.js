@@ -1,13 +1,13 @@
 /**
- * Usage Pulse configuration and provider → source resolution.
+ * Usage Query configuration and provider → source resolution.
  *
  * Configuration stores only deviations from auto-detection. Credentials are
  * deliberately absent here: config carries credential *names*, never values.
  */
 
-export const PACKAGE_NAME = 'dsh-quota-pulse'
-export const ROW_ID = 'quota-pulse'
-export const API_PREFIX = '/quota-pulse'
+export const PACKAGE_NAME = 'dsh-usage-query'
+export const ROW_ID = 'usage-query'
+export const API_PREFIX = '/usage-query'
 export const MAGPIE_DEFAULT_BASE_URL = 'http://127.0.0.1:3425'
 
 export const TARGET_OPTIONS = Object.freeze([

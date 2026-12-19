@@ -1,37 +1,37 @@
 /**
- * Usage Pulse browser module.
+ * Usage Query browser module.
  *
  * The module loader supplies React through `require`; this file intentionally
  * imports no DSH client package at runtime. All UI is contributed through slots,
  * uses host theme aliases, and talks only to the plugin's same-origin API.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-quota-pulse',
+  id: 'dsh-usage-query',
   factory(require) {
     const React = require('react')
     const { useEffect, useRef, useState } = React
     const h = React.createElement
 
-    const NS = 'quota-pulse'
-    const API = '/quota-pulse/api'
+    const NS = 'usage-query'
+    const API = '/usage-query/api'
     const POLL_MS = 30_000
-    const SETTINGS_ID = 'quota-pulse'
-    const STATUS_ID = 'quota-pulse'
+    const SETTINGS_ID = 'usage-query'
+    const STATUS_ID = 'usage-query'
 
     const en = {
       localeTag: 'en-US',
-      brand: 'Usage Pulse',
-      sectionLabel: 'Usage Pulse',
+      brand: 'Usage Query',
+      sectionLabel: 'Usage Query',
       configSummary: "Shows account balance or plan quota above the composer and lets you choose each provider's usage source.",
-      subtitle: 'Keep the account behind your current model in view. Usage Pulse shows one account-level reading above the composer and never stores a history of your bills.',
+      subtitle: 'Keep the account behind your current model in view. Usage Query shows one account-level reading above the composer and never stores a history of your bills.',
       checking: 'Checking balance…',
       checkingProvider: 'Checking',
-      unavailable: 'Usage Pulse cannot reach its host service right now.',
+      unavailable: 'Usage Query cannot reach its host service right now.',
       unknownProvider: 'No usage source detected',
       stateGatewayUnsupported: 'Gateway usage is not supported',
       stateCapabilityUnavailable: 'No balance API for this provider',
       stateUnconfigured: 'Choose a usage source in settings',
-      stateUnsupportedReason: 'Open Settings → Usage Pulse to map this provider to a supported source.',
+      stateUnsupportedReason: 'Open Settings → Usage Query to map this provider to a supported source.',
       staleShort: 'stale',
       staleTooltip: 'Showing the last successful reading. Latest refresh failed: {message}',
       errorAuth: 'Credential rejected',
@@ -106,7 +106,7 @@ window.__ModuleLoader__.load({
       autoCredentialHint: "Leave empty to try the provider's default credential names in order.",
       noCredentialMapping: 'Save a dedicated credential name for this provider before adding a key.',
       prefsTitle: 'Display & refresh',
-      prefsDesc: 'Tune how often Usage Pulse checks your account and when progress rings change color.',
+      prefsDesc: 'Tune how often Usage Query checks your account and when progress rings change color.',
       refreshEvery: 'Automatic refresh',
       secondsShort: '{value}s',
       warnAt: 'Warning threshold',
@@ -122,7 +122,7 @@ window.__ModuleLoader__.load({
       unsavedChanges: 'You have unsaved changes.',
       noUnsavedChanges: 'No unsaved changes.',
       loadingSettings: 'Loading account settings…',
-      loadFailed: 'Could not load Usage Pulse: {message}',
+      loadFailed: 'Could not load Usage Query: {message}',
       refreshFailed: 'Could not refresh: {message}',
       retry: 'Retry',
       hiddenStatus: 'Hidden above the composer.',
@@ -151,18 +151,18 @@ window.__ModuleLoader__.load({
 
     const zh = {
       localeTag: 'zh-CN',
-      brand: '用量脉搏',
-      sectionLabel: '用量脉搏',
+      brand: '用量查询',
+      sectionLabel: '用量查询',
       configSummary: '在输入框上方显示账户余额或套餐额度，并可逐个配置每个模型供应商的用量来源。',
-      subtitle: '让当前模型背后的账户状态始终可见。用量脉搏只在输入框上方显示账户级读数，不保存账单历史。',
+      subtitle: '让当前模型背后的账户状态始终可见。用量查询只在输入框上方显示账户级读数，不保存账单历史。',
       checking: '正在查询余额…',
       checkingProvider: '查询中',
-      unavailable: '用量脉搏暂时无法连接宿主服务。',
+      unavailable: '用量查询暂时无法连接宿主服务。',
       unknownProvider: '未识别到用量来源',
       stateGatewayUnsupported: '暂不支持查询网关用量',
       stateCapabilityUnavailable: '该供应商没有可查询的余额接口',
       stateUnconfigured: '请在设置中选择用量来源',
-      stateUnsupportedReason: '打开「设置 → 用量脉搏」，可将此供应商映射到受支持的来源。',
+      stateUnsupportedReason: '打开「设置 → 用量查询」，可将此供应商映射到受支持的来源。',
       staleShort: '数据已过期',
       staleTooltip: '正在显示上次成功读数。最近一次刷新失败：{message}',
       errorAuth: '凭据被拒绝',
@@ -237,7 +237,7 @@ window.__ModuleLoader__.load({
       autoCredentialHint: '留空会按顺序尝试该供应商的默认凭据名称。',
       noCredentialMapping: '请先为此供应商保存一个专用的凭据名称，再添加密钥。',
       prefsTitle: '显示与刷新',
-      prefsDesc: '调整用量脉搏查询账户的频率，以及进度环变色所使用的已用比例阈值。',
+      prefsDesc: '调整用量查询查询账户的频率，以及进度环变色所使用的已用比例阈值。',
       refreshEvery: '自动刷新',
       secondsShort: '{value} 秒',
       warnAt: '预警阈值',
@@ -253,7 +253,7 @@ window.__ModuleLoader__.load({
       unsavedChanges: '有尚未保存的修改。',
       noUnsavedChanges: '没有未保存的修改。',
       loadingSettings: '正在加载账户设置…',
-      loadFailed: '加载用量脉搏失败：{message}',
+      loadFailed: '加载用量查询失败：{message}',
       refreshFailed: '刷新失败：{message}',
       retry: '重试',
       hiddenStatus: '已在输入框上方隐藏。',
@@ -317,7 +317,7 @@ window.__ModuleLoader__.load({
         credentials: 'same-origin',
         headers: options.body === undefined ? undefined : {
           'content-type': 'application/json',
-          'x-quota-pulse': '1',
+          'x-usage-query': '1',
         },
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       }
@@ -778,13 +778,13 @@ window.__ModuleLoader__.load({
       const data = snapshot.data
       if (!data) {
         if (snapshot.status === 'error') {
-          return h('div', { style: wrapperStyle, 'data-quota-pulse': 'status' },
+          return h('div', { style: wrapperStyle, 'data-usage-query': 'status' },
             h('div', { style: { ...pillStyle, color: 'var(--dsw-alias-state-warn-primary)' }, role: 'group', title: snapshot.error || '' },
               h(Dot, { color: 'var(--dsw-alias-state-warn-primary)' }),
               h('span', null, t('brand')),
               h('span', null, t('unavailable'))))
         }
-        return h('div', { style: wrapperStyle, 'data-quota-pulse': 'status' },
+        return h('div', { style: wrapperStyle, 'data-usage-query': 'status' },
           h('div', { style: pillStyle, role: 'group', 'aria-busy': 'true' },
             h(Dot, { color: 'var(--dsw-alias-state-idle-primary)' }),
             h('span', null, `${t('brand')} · ${t('checking')}`)))
@@ -792,7 +792,7 @@ window.__ModuleLoader__.load({
 
       const provider = data.providers.find(candidate => candidate.id === current.provider)
       if (!provider) {
-        return h('div', { style: wrapperStyle, 'data-quota-pulse': 'status' },
+        return h('div', { style: wrapperStyle, 'data-usage-query': 'status' },
           h('div', { style: pillStyle, role: 'group', title: t('stateUnsupportedReason') },
             h(Dot, { color: 'var(--dsw-alias-state-idle-primary)' }),
             h('span', { style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 500 } }, current.provider),
@@ -867,7 +867,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h('div', { style: wrapperStyle, 'data-quota-pulse': 'status' },
+      return h('div', { style: wrapperStyle, 'data-usage-query': 'status' },
         h('div', {
           style: pillStyle, role: 'group', tabIndex: 0, title, 'aria-label': title.replace(/\n/g, '; '),
           'data-provider': provider.id, 'data-status': provider.status, 'data-stale': provider.status === 'ready' && provider.reading?.stale ? 'true' : 'false',
@@ -1126,7 +1126,7 @@ window.__ModuleLoader__.load({
       }, [snapshot.status, store])
 
       if (!data || !draft) {
-        return h('div', { className: 'qp-settings', 'data-quota-pulse': 'settings' },
+        return h('div', { className: 'qp-settings', 'data-usage-query': 'settings' },
           h('style', null, SETTINGS_CSS),
           snapshot.status === 'error'
             ? h('div', { className: 'qp-card' },
@@ -1237,7 +1237,7 @@ window.__ModuleLoader__.load({
         )
       })
 
-      return h('div', { className: 'qp-settings', 'data-quota-pulse': 'settings', 'data-view': props.view ?? 'section' },
+      return h('div', { className: 'qp-settings', 'data-usage-query': 'settings', 'data-view': props.view ?? 'section' },
         h('style', null, SETTINGS_CSS),
         h('div', { className: 'qp-top' },
           h('p', { className: 'qp-lede' }, t('subtitle')),
@@ -1290,7 +1290,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-quota-pulse: dictionaries')
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-usage-query: dictionaries')
 
         const store = new ClientStore()
         const translateNow = () => {
@@ -1312,7 +1312,7 @@ window.__ModuleLoader__.load({
             if (typeof offStatus === 'function') offStatus()
             if (typeof offReset === 'function') offReset()
           }
-        }, 'dsh-quota-pulse: polling and lifecycle')
+        }, 'dsh-usage-query: polling and lifecycle')
 
         const seat = () => ({ quotaPulse: store })
 
@@ -1325,7 +1325,7 @@ window.__ModuleLoader__.load({
         }, props => h(SettingsPanel, { ...props, t: typeof props.t === 'function' ? props.t : translateNow() })))
 
         ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-          name: 'plugins.row.config', key: 'dsh-quota-pulse#quota-pulse', locale: NS, inject: seat,
+          name: 'plugins.row.config', key: 'dsh-usage-query#usage-query', locale: NS, inject: seat,
         }, props => {
           const t = typeof props.t === 'function' ? props.t : translateNow()
           return props.view === 'summary'

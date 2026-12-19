@@ -74,14 +74,14 @@ function mockFetch(getState) {
   async function fetchImpl(url, init = {}) {
     const path = String(url)
     requests.push({ path, init, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined })
-    if (path.startsWith('/quota-pulse/api/state')) return response({ state: getState() })
-    if (path === '/quota-pulse/api/config') {
+    if (path.startsWith('/usage-query/api/state')) return response({ state: getState() })
+    if (path === '/usage-query/api/config') {
       const config = requests.at(-1).body.config
       const state = getState()
       getState.replace(stateForConfig(state, config))
       return response({ state: getState() })
     }
-    if (path === '/quota-pulse/api/refresh') return response({ state: getState() })
+    if (path === '/usage-query/api/refresh') return response({ state: getState() })
     throw new Error(`unexpected fetch ${path}`)
   }
   return { fetchImpl, requests }
@@ -214,10 +214,10 @@ test('settings page loads, edits, saves, resets, and survives a locale change', 
       findButton(container, 'Save settings').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
       await flush(30)
     })
-    const saveRequest = server.requests.find(request => request.path === '/quota-pulse/api/config')
+    const saveRequest = server.requests.find(request => request.path === '/usage-query/api/config')
     assert.ok(saveRequest)
     assert.equal(saveRequest.init.method, 'POST')
-    assert.equal(saveRequest.init.headers['x-quota-pulse'], '1')
+    assert.equal(saveRequest.init.headers['x-usage-query'], '1')
     assert.deepEqual(saveRequest.body.config.providers['deepseek-official'], { target: 'hidden' })
     assert.match(container.textContent, /Settings saved\./)
     assert.match(container.textContent, /Hidden above the composer\./)
@@ -270,8 +270,8 @@ test('saving a key sends it once to DSH credentials, clears the field, and never
     const path = String(url)
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     requests.push({ path, init, body })
-    if (path.startsWith('/quota-pulse/api/state')) return response({ state: state() })
-    if (path === '/quota-pulse/api/credentials') {
+    if (path.startsWith('/usage-query/api/state')) return response({ state: state() })
+    if (path === '/usage-query/api/credentials') {
       assert.equal(body.ref, 'DEEPSEEK_API_KEY')
       assert.equal(body.value, saveSecret)
       const current = state()
@@ -315,9 +315,9 @@ test('saving a key sends it once to DSH credentials, clears the field, and never
       saveButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
       await flush(30)
     })
-    const credentialRequest = requests.find(request => request.path === '/quota-pulse/api/credentials')
+    const credentialRequest = requests.find(request => request.path === '/usage-query/api/credentials')
     assert.ok(credentialRequest)
-    assert.equal(credentialRequest.init.headers['x-quota-pulse'], '1')
+    assert.equal(credentialRequest.init.headers['x-usage-query'], '1')
     assert.equal(credentialRequest.body.ref, 'DEEPSEEK_API_KEY')
     assert.equal(credentialRequest.body.value, saveSecret)
     assert.match(container.textContent, /Key stored in DSH credentials\./)
@@ -339,8 +339,8 @@ test('settings errors stay visible and do not pretend the save worked', async ()
   const fetchImpl = async (url, init = {}) => {
     const path = String(url)
     if (path.includes('/api/state') && path.includes('force=1')) return response({ error: { code: 'internal_error', message: 'host went away' } }, 500)
-    if (path.startsWith('/quota-pulse/api/state')) return response({ state })
-    if (path === '/quota-pulse/api/config') return response({ error: { code: 'config_save_failed', message: 'profile patch is read-only' } }, 409)
+    if (path.startsWith('/usage-query/api/state')) return response({ state })
+    if (path === '/usage-query/api/config') return response({ error: { code: 'config_save_failed', message: 'profile patch is read-only' } }, 409)
     throw new Error(`unexpected ${path}`)
   }
   let mounted
@@ -400,7 +400,7 @@ test('composer strip subscribes to the live store and drops out when its provide
       await flush()
     })
     const container = document.getElementById('root')
-    assert.ok(container.querySelector('[data-quota-pulse="status"]'))
+    assert.ok(container.querySelector('[data-usage-query="status"]'))
     assert.match(container.textContent, /DeepSeek/)
     assert.match(container.textContent, /¥58\.13/)
     assert.match(container.textContent, /Balance/)
